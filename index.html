@@ -515,10 +515,10 @@ function trimToMaxBytes(text, max){
   if (cut > out.length*0.5) out = out.slice(0,cut+1);
   return out.trim();
 }
-function cleanup(t){
+function cleanup(t, keepQuotes){   // keepQuotes: 끝 따옴표를 떼지 않음(문장 하나 고치기 — 인용문의 닫는 따옴표를 살리려고)
   let s = String(t||"").replace(/\r\n?/g,"\n").replace(/\*\*|__/g,"").replace(/^\s*```[a-z]*\s*$/gim,"").trim();
   s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"");
-  s = s.replace(/^["“”'‘’`]+|["“”'‘’`]+$/g,"").trim();
+  if (!keepQuotes) s = s.replace(/^["“”'‘’`]+|["“”'‘’`]+$/g,"").trim();
   let lines = s.split("\n").map(l=>l.trim()).filter(Boolean);
   // 머리 줄(제목·라벨) 걷기
   const HEADLINE = /^(?:\[[^\]\n]{1,24}\]|#{1,6}\s.*|(?:교과\s*세특|세특|교과\s*세부능력.*|자율\s*활동|자율·?자치\s*활동|동아리\s*활동|진로\s*활동|행동특성.*|생기부\s*문장|결과|완성본|수정본|최종본|본문|초안|특기사항)\s*[:：]?)$/;
@@ -660,10 +660,23 @@ const NEG_SOFT = /부족|서툴|서툰|서툶|어려움을\s*겪고\s*있|집중
 // ---------- 지어내기 점검(2026-12-01 실측에서 나온 것, 엑셀판 modText 와 같은 정규식) ----------
 // ① 자료를 가리키는 말(소감문에는 …, 기록되지 않았으나) ② 교사가 한 일·바람(~하도록 안내함, ~할 필요가 있음)
 // ③ 소감문에 계획·다짐이 없는데 쓴 계획·후속 탐구 ④ 소감문에서 못 찾은 행동(발표·설명·설계 …, 같은 뜻의 다른 말이 소감문에 있으면 안 걸림)
-const META_RE = /소감문(?:에는|에서는|에\s*(?:따르면|나타난|드러난|적힌|정리된|담긴|기록된|제시된|언급된)|\s*속|만으로는|상으로는)|(?:기록|서술|언급|제시)되지\s*않았|(?:기록|서술|언급|제시|확인)되지\s*않(?:으나|지만)|확인되지\s*않았(?:으나|지만)|담기지\s*않았|담겨\s*있지\s*않/;
-const TEACHER_RE = /(?:도록|것을|기를|라고)\s*(?:안내|지도|권유|권장|조언|격려|당부)(?:함|하였음|했음)|(?:할|볼|될)\s*필요가\s*있음(?=[.,!?]|\s*$)|(?:기를|길)\s*바람(?=[.,!?]|\s*$)|좋겠음|권함(?=[.,!?]|\s*$)/;
-const PLAN_RE = /계획을\s*세[움우웠]|계획함|이어\s*가려는|나아가려는|넓혀\s*가려는|넓혀\s*갈|확장하려는|해\s*보려는|후속\s*탐구(?!에서)|탐구를\s*이어|포부|하고자\s*하는\s*의지/;
-const FUTURE_RE = /싶|계획|앞으로|다음에|다음엔|다음\s*번|나중에|할\s*것이다|할\s*거|하려고|하려\s*한다|해\s*볼|해볼|해\s*봐야|목표|도전|더\s*알아|더\s*공부|더\s*찾아|궁금한\s*점|궁금해졌|더\s*궁금|궁금하다|후속|이어서/;
+// 2026-12-01 재검수(페이블 5.2·GPT-6.2 Sol)로 좁힘: '교과서에 제시되지 않았던'·'자료에서 언급되지 않았던'·'측정값이 기록되지 않았으나'(실험 기록)·'독서 소감문에서는'(활동)은 안 걸리게 —
+// 소감문·자료를 가리키며 '없다/않았으나'라고 쓴 꼴만. 교사 말은 급우·모둠원을 도운 문장이면 뺀(PEER_RE, 쓰는 곳에서). 계획은 '실험 계획을 세움'·'해 보려는 끈기'·'넓혀 갈수록'·'후속 탐구 활동에서' 같은 지난 일을 빼고,
+// 소감문 쪽 근거에서 '수업 목표'·'알고 싶어서'(동기)·'이어서'·'궁금하다'를 뺀(계획 근거가 아님)
+const META_RE = /소감문(?:에는|에서는|에서|에\s*(?:따르면|나타난|드러난|적힌|정리된|담긴|기록된|제시된|언급된)|\s*속|만으로는|상으로는)|(?:소감문|자료)(?:에는|에서는|에서|에|상)\s*(?:[^.\n]{0,20}?\s)?(?:(?:기록|서술|언급|제시|확인)(?:되지|하지)\s*않(?:았)?(?:으나|지만|음)|담기지\s*않았|담겨\s*있지\s*않)/;
+// 독서·감상·체험 소감문처럼 소감문 쓰기가 수업 활동인 문장은 자료를 가리키는 말로 보지 않음
+const META_ACT_RE = /(?:독서|감상|체험|활동|실험|탐구|진로)\s*소감문\S*/;
+const metaPart = s => String(s).replace(new RegExp(META_ACT_RE.source, "g"), "");
+// 교사 말: 안내·지도 꼴(학생이 급우를 도운 장면일 수 있어 급우·모둠원 문장은 뺌)과 바람·필요 꼴(늘 잡음)로 나눔
+const TEACHER_GUIDE_RE = /(?:도록|것을|기를|라고)\s*(?:안내|지도|권유|권장|조언|격려|당부)(?:함|하였음|했음)/;
+const TEACHER_WISH_RE = /(?:할|볼|될)\s*필요가\s*있음(?=[.,!?]|\s*$)|(?:기를|길)\s*바람(?=[.,!?]|\s*$)|좋겠음|권함(?=[.,!?]|\s*$)/;
+const TEACHER_RE = new RegExp(TEACHER_GUIDE_RE.source+"|"+TEACHER_WISH_RE.source);
+const PEER_RE = /급우|모둠원|친구|후배|선배|동료|팀원|조원|짝꿍|동생/;
+const PLAN_RE = /이어\s*가려는|나아가려는|넓혀\s*가려는|넓혀\s*갈(?!수록)|확장하려는|후속\s*탐구(?!\s*(?:활동\s*)?에서)|탐구를\s*이어\s*가|할\s*계획|하려는\s*계획|계획을\s*밝|포부|하고자\s*하는\s*의지/;
+const FUTURE_RE = /싶(?!어서)|계획|앞으로|다음에|다음엔|다음\s*번|나중에|할\s*것이다|할\s*거|하려고|하려\s*한다|해\s*볼|해볼|해\s*봐야|해\s*보겠|하겠다|할\s*예정|할\s*생각|다짐|목표는|목표로|도전해|도전하|더\s*알아|더\s*공부|더\s*찾아|궁금한\s*점|궁금해졌|더\s*궁금|후속/;
+// 교사가 한 일로 볼 문장: 급우·모둠원을 도운 장면(… 급우가 참여하도록 격려함)은 학생이 한 일이라 뺀
+const teacherSents = sents => sents.filter(s=>TEACHER_WISH_RE.test(s) || (TEACHER_GUIDE_RE.test(s) && (!PEER_RE.test(s) || /교사/.test(s))));
+const metaSents = sents => sents.map(metaPart).filter(s=>META_RE.test(s));
 // [이름, 글에서 찾는 말, 소감문에 이 가운데 하나라도 있으면 근거 있음]
 const ACT_GROUPS = [
   ["발표", /발표(?:함|하[였며여고]|한|해)/, /발표|소개|설명|PPT|피피티|프레젠|앞에서|나와서|공유/],
@@ -679,16 +692,23 @@ const ACT_GROUPS = [
   ["측정", /측정(?:함|하[였며여고]|한|해)/, /측정|쟀|재고|재어|재서|잰|재는|기록|읽|온도계|저울|센서|자로|관찰/],
   ["계산", /계산(?:함|하[였며여고]|한|해)/, /계산|구했|구하|대입|식|공식|풀/],
   ["의문·동기", /의문을\s*(?:품|가지|가져|바탕)|의문에서\s*출발|질문을\s*(?:바탕|세우|세워|품)|질문으로\s*삼|궁금증(?:을|에서)/, /궁금|왜|의문|질문|호기심|알고\s*싶|관심|계기|이유/],
-  ["맡은 역할", /역할을\s*(?:맡|수행|담당)|역할이\s*확인/, /맡|역할|담당|모둠|조별|팀|조장|부장|회장|반장|총무|기장|주장|리더/],
-  ["조율·주도", /조율|중재|이끌|주도하여|주도함|리더십/, /조율|중재|이끌|주도|리더|모둠장|조장|팀장|회장|반장|부장|의견|나눠|나누|분담|맡/],
+  ["맡은 역할", /역할을\s*(?:맡|담당)|역할이\s*확인/, /맡|역할|담당|모둠|조별|팀|조장|부장|회장|반장|총무|기장|주장|리더/],
+  ["조율·주도", /조율|중재|이끌(?!어\s*(?:내|냄|낸))|주도하여|주도함|리더십/, /조율|중재|이끌|주도|리더|모둠장|조장|팀장|회장|반장|부장|의견|나눠|나누|분담|맡/],
 ];
 const actsMissing = (text, essay) => String(essay||"").trim().length < 10 ? [] : ACT_GROUPS.filter(([,dr,er])=>dr.test(text) && !er.test(essay));
 // 맞은 곳을 앞뒤 띄어쓰기까지 넓혀 낱말로(띄어 쓴 '보충 학습'·'노력이 필요'도 잡게 — 낱말 하나씩 보면 \s 가 든 표현을 못 잡음)
 function wordsHit(t, re){ const out=[]; for (const m of String(t).matchAll(new RegExp(re.source, "g"))){ let a=m.index, b=a+m[0].length; while (a>0 && !/\s/.test(t[a-1])) a--; while (b<t.length && !/\s/.test(t[b])) b++; const x=t.slice(a,b).replace(/[.,!?"'”’)\]]+$/,""); if (x && !out.includes(x)) out.push(x); } return out; }
 const CLICHE_END = /(돋보임|인상적임|기대됨)$/;
 const lastSyllable = s => { const m = String(s).replace(/[\s.!?"'”’)\]」』>]+$/,"").match(/[가-힣]$/); return m ? m[0] : ""; };
+// 문장 나누기(2026-12-01 재검수): 마침표 뒤 빈칸마다 자르면 'U.S.'·'vs.'·'Dr.'·'3.' 같은 영문 약어·번호도 문장 끝이 되어, 가운데 문장을 뺄 때 조각만 빠져 글이 깨졌음.
+// 조각이 한글·닫는 괄호·따옴표 다음의 마침표로 끝날 때만 문장 끝으로 보고, 아니면 다음 조각과 붙임. 엑셀 modGen SentUnits 와 같은 규칙
+// 끝이 약어(U.S.·vs.·Dr.·e.g.)이거나 조각 전체가 번호(3.·(2)·a.)이면 문장 끝이 아님. 엑셀 modText SentUnits 와 같은 규칙
+const SENT_SPLIT = /(?<=[.!?]["'”’)\]」』]*)\s+/, ABBR_END = /^(?:[a-z]\.){2,}$|^(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|cf|no|fig|vol|ch|eq|al|e\.g|i\.e)\.$/, NUM_PIECE = /^\(?(?:\d{1,2}|[a-z])[.)]$/;
+const SENT_END = /[.!?]["'”’)\]」』]*$/;
+const pieceEnds = x => { const tok = (x.split(/\s+/).pop()||"").replace(/^[^A-Za-z0-9(]+/,"").toLowerCase(); return SENT_END.test(x) && !ABBR_END.test(tok) && !NUM_PIECE.test(x.toLowerCase()); };
+function sentUnits(p){ const out=[]; let buf=""; for (const x of String(p).split(SENT_SPLIT).map(x=>x.trim()).filter(Boolean)){ buf = buf ? buf+" "+x : x; if (pieceEnds(x)){ out.push(buf); buf=""; } } if (buf) out.push(buf); return out; }
 function sentencesOf(text){
-  return String(text||"").split("\n").flatMap(p=>p.split(/(?<=[.!?])\s+/)).map(x=>x.trim()).filter(x=>x.replace(/[\s.!?]/g,"").length>1);
+  return String(text||"").split("\n").flatMap(p=>sentUnits(p)).map(x=>x.trim()).filter(x=>x.replace(/[\s.!?]/g,"").length>1);   // 고치기(splitParas)와 같은 나누기(2026-12-01 재재검수)
 }
 function countMatches(text, re){ re.lastIndex=0; const m=text.match(re); return m ? m.length : 0; }
 // ---------- 비슷한 글 점검(2026-11-06 사용자 — 같은 지침·같은 동사로 한 반 글이 판박이가 되지 않게) ----------
@@ -749,7 +769,7 @@ function auditDraft(text, ctx={}){
   if (ngs.length) add("style", "부정적일 수 있는 말 "+ngs.slice(0,3).map(w=>"'"+w+"'").join(", "), "부정적으로 읽힐 수 있는 말("+ngs.join(", ")+")이 학생의 단점·낮은 성취나 다른 학생과의 비교를 뜻하면 빼거나 성장 과정으로 바꿀 것(탐구 대상을 가리키는 말이면 그대로 둠).", "negsoft");
   if (/소논문|연구\s*보고서/.test(t)) add("style", "소논문 언급", "소논문·연구보고서는 수학과제 탐구·사회문제 탐구·융합과학 탐구·과학과제 연구·사회과제 연구·윤리문제 탐구에서만 제목·연구 주제·참여 인원·소요 시간 없이 쓸 수 있음. 다른 과목·항목이면 그 언급을 뺄 것.", "sonon");
   // 지어내기 점검: 자료를 가리키는 말 · 교사가 한 일·바람
-  const metaW = wordsHit(t, META_RE), tchW = wordsHit(t, TEACHER_RE);
+  const metaW = wordsHit(metaSents(sentencesOf(t)).join("\n"), META_RE), tchW = wordsHit(teacherSents(sentencesOf(t)).join("\n"), TEACHER_RE);
   if (metaW.length) add("soft", "자료를 가리키는 말 "+metaW.slice(0,2).map(w=>"'"+w+"'").join(", "), "소감문·자료 자체를 가리키는 말("+metaW.join(", ")+")을 빼고, 교사가 수업에서 관찰한 사실처럼 쓸 것. 소감문에 없는 내용은 '없다'고 쓰지 말고 아예 쓰지 말 것.", "meta");
   if (tchW.length) add("soft", "교사가 한 일·바람 "+tchW.slice(0,2).map(w=>"'"+w+"'").join(", "), "교사가 한 일이나 바람("+tchW.join(", ")+")으로 끝난 문장을 학생이 실제로 한 행동과 드러난 역량으로 바꿔 쓸 것(학생이 급우를 도운 장면이면 그대로 둠).", "teacher");
   // 문체(여러 개 겹치면 고쳐 쓰기)
@@ -1016,28 +1036,49 @@ function guideForLevel(text, level){
 // ---------- 분량 자동 보정(2026-12-01) ----------
 // AI 마다 '약 N자'를 지키는 정도가 다르다(실측: Claude 는 577자를 청하면 608~667자 → 넘친 글을 뒤에서 잘라 끝 문장이 없어짐).
 // 첫 초안이 청한 양의 몇 배로 왔는지를 AI(모델)별로 이 브라우저에 기억해(prefs.lenCal) 다음 첫 요청의 글자 수에 반영. 엑셀 modGen LenCalK·LenCalNote 와 같은 셈
+// 2026-12-01 재검수: ① 표본 하나로 끝값까지 가지 않게 늘 1 에서 출발해 30%씩만 옮기고 폭도 0.85~1.25 로 좁힘(짧은 소감문 학생이 앞에 몰려도 뒤 학생에게 너무 길게 청하지 않게)
+// ② 저장값이 깨져 있으면(객체가 아님·k 가 범위 밖) 없는 것으로 보고 새로 배움, 어떤 경우에도 생성을 멈추지 않음 ③ 열쇠(회사)는 요청을 시작할 때 정해 둠(ctx.calKey·ctx.prov)
+const LENK_MIN = 0.85, LENK_MAX = 1.25;
 function lenCalKey(){ return mode==="claude" ? "claude-screen" : mode==="key" ? curProv()+":"+((curProv()==="gemini" && modelOverride) || curModel()) : "none"; }
-function lenCalK(){ const c = (prefs().lenCal||{})[lenCalKey()], k = c && Number(c.k); return k>=0.75 && k<=1.4 ? k : 1; }
+function lenCalAll(){ const a = prefs().lenCal; return a && typeof a==="object" && !Array.isArray(a) ? a : {}; }
+function lenCalGet(key){
+  const c = lenCalAll()[key]; if (!c || typeof c!=="object") return null;
+  const k = Number(c.k), n = Number(c.n);
+  return (k>=0.75 && k<=1.4 && n>=1) ? {k: Math.min(LENK_MAX, Math.max(LENK_MIN, k)), n: Math.min(99, Math.floor(n))} : null;
+}
+function lenCalK(key){ const c = lenCalGet(key || lenCalKey()); return c ? c.k : 1; }
 function lenCalNote(ctx, bytes, model){
-  if (!ctx || !ctx.lenF || !bytes) return;
-  const seen = bytes/ctx.target/ctx.lenF;   // 이 AI 가 청한 양의 몇 배를 쓰는지
-  if (!(seen>=0.5 && seen<=1.8)) return;    // 동떨어진 답(거절문·잘린 답)은 안 배움
-  // 열쇠는 그 초안을 실제로 쓴 모델(함께 만드는 다른 학생 때문에 한도 대체 모델로 바뀌는 사이에 온 답이 엉뚱한 모델에 적히지 않게)
-  const all = prefs().lenCal||{}, key = mode==="key" && model ? curProv()+":"+model : lenCalKey(), old = all[key];
-  const k = old && old.n ? old.k*0.7 + seen*0.3 : seen;
-  all[key] = {k: Math.round(Math.min(1.4, Math.max(0.75, k))*1000)/1000, n: Math.min(99, ((old&&old.n)||0)+1)};
-  setPref("lenCal", all);
+  try{
+    if (!ctx || !ctx.lenF || !bytes || !ctx.target) return;
+    const seen = bytes/ctx.target/ctx.lenF;   // 이 AI 가 청한 양의 몇 배를 쓰는지
+    if (!(seen>=0.5 && seen<=1.8)) return;    // 동떨어진 답(거절문·잘린 답)은 안 배움
+    // 열쇠는 그 초안을 실제로 쓴 모델 + 요청 때의 회사(도는 중에 화면에서 회사를 바꿔도 엉뚱한 열쇠에 적히지 않게)
+    const key = ctx.prov && ctx.prov!=="claude" && model && model!=="Claude(이 화면)" ? ctx.prov+":"+model : (ctx.calKey || lenCalKey());
+    const old = lenCalGet(key), k0 = old ? old.k : 1, n0 = old ? old.n : 0;
+    const k = Math.min(LENK_MAX, Math.max(LENK_MIN, k0*0.7 + seen*0.3));
+    const all = Object.assign({}, lenCalAll()); all[key] = {k: Math.round(k*1000)/1000, n: Math.min(99, n0+1)};
+    setPref("lenCal", all);
+  }catch(e){}   // 보정은 거들 기능 — 어떤 일이 있어도 생성을 멈추지 않음
+}
+// AI 에 보내는 초안·문장에도 이름·학번·연락처·메일을 가림(2026-12-01 재검수: 내용 점검 뒤 고쳐 쓰기 요청에 이름이 그대로 나갔음)
+function maskDraft(t, ctx){
+  let s = String(t||"");
+  const nm = String(ctx && ctx.name || "").trim(); if (nm.length>=2) s = s.split(nm).join("○○");
+  const sid = String(ctx && ctx.sid || "").trim(); if (sid.length>=5) s = s.split(sid).join("(학번)");
+  return s.replace(/(?<!\d)0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)/g,"(연락처)").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"(메일)");
 }
 // ---------- 넘칠 때 끝 문장 살리기(2026-12-01) ----------
 // 뒤에서 자르면 교사 평가가 담긴 마지막 문장이 없어진다. 대신 글의 첫 문장과 마지막 문장은 두고 가운데 문장 하나를 뺀다:
-// 뺀 뒤 자동 점검 점수가 가장 좋고(분량이 목표 폭 안), 그 가운데 소감문과 겹치는 낱말이 가장 적은(= 근거가 약한 평가·꾸뱈) 문장. 최대 3문장, 그래도 넘치면 예전처럼 뒤에서 자름.
+// 뺀 뒤 자동 점검 점수가 가장 좋고(분량이 목표 폭 안), 그 가운데 소감문과 겹치는 낱말이 가장 적은(= 근거가 약한 평가·꾸밈) 문장.
 // 엑셀 modGen TrimKeepEnd 와 같은 규칙
 function groundOf(sent, essay){ const a = simToks(sent); if (!a.size) return 0; const e = simToks(String(essay||"")); let n = 0; for (const t of a) if (e.has(t)) n++; return n/a.size; }
+// 2026-12-01 재검수: 맞을 때까지 가운데 문장을 버림(예전 최대 3문장 → 그 뒤 뒤에서 잘라 끝 문장이 없어졌음). 문장 하나가 아주 길어 그래도 넘치면
+// 끝 문장은 두고 그 앞 글을 자르며, 잘린 문장을 ctx.cutNotes 에 남겨 카드에 '직접 확인할 문장'으로 보임
 function trimKeepEnd(text, ctx){
   if (neisBytes(text) <= ctx.cap) return text;
-  let ps = text.split("\n").map(p=>p.trim()).filter(Boolean).map(p=>p.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean));
+  let ps = splitParas(text);
   const join = q => q.map(p=>p.join(" ")).join("\n");
-  for (let step=0; step<3 && neisBytes(join(ps)) > ctx.cap; step++){
+  for (let step=0; step<40 && neisBytes(join(ps)) > ctx.cap; step++){
     let best = null;
     ps.forEach((p,pi)=>p.forEach((s,si)=>{
       if (p.length < 2 || (pi===0 && si===0) || (pi===ps.length-1 && si===p.length-1)) return;
@@ -1052,25 +1093,49 @@ function trimKeepEnd(text, ctx){
     ps = best.rest;
   }
   const out = join(ps);
-  return neisBytes(out) <= ctx.cap ? out : normalizeParagraphs(trimToMaxBytes(out, ctx.cap-2), ctx.paras);
+  if (neisBytes(out) <= ctx.cap) return out;
+  // 그래도 넘침(문단마다 한두 문장뿐인데 길음): 끝 문장(교사 평가)은 두고 그 앞 글을 상한에 맞춰 자름
+  const lp = ps[ps.length-1] || [], last = lp[lp.length-1] || "";
+  const headPs = ps.map((p,i)=>i===ps.length-1 ? p.slice(0,-1) : p).filter(p=>p.length), sep = lp.length>1 ? " " : "\n";
+  const budget = ctx.cap - neisBytes(last) - neisBytes(sep) - 2;
+  let res;
+  if (last && neisBytes(last) <= ctx.cap && (!headPs.length || budget < 30)){
+    res = last;   // 끝 문장만 겨우 들어감(아주 드문 경우) — 끝 문장(교사 평가)을 남기고 알림
+    if (ctx.cutNotes) ctx.cutNotes.push({s:last, code:"CUT", note:"앞 문장이 모두 빠졌어요"});
+  } else if (last && headPs.length && budget >= 30){
+    const head = trimToMaxBytes(join(headPs), budget), hs = splitParas(head).flat(), cutS = hs[hs.length-1];
+    res = head + sep + last;
+    if (cutS && ctx.cutNotes) ctx.cutNotes.push({s:cutS, code:"CUT", note: SENT_END.test(cutS) ? "앞 문장이 빠졌어요" : "문장 중간에서 잘렸어요"});
+  } else {
+    res = trimToMaxBytes(out, ctx.cap-2);
+    const rs = splitParas(res).flat(); if (rs.length && ctx.cutNotes) ctx.cutNotes.push({s:rs[rs.length-1], code:"CUT", note:"글 끝이 잘렸어요"});
+  }
+  const nres = normalizeParagraphs(res, ctx.paras);   // 문단 수 맞추기가 빈칸을 줄바꿈(2바이트)으로 바꿔 상한을 넘기면 맞추기 전 글을 씀
+  if (neisBytes(nres) <= ctx.cap) return nres;
+  return neisBytes(res) <= ctx.cap ? res : trimToMaxBytes(res, ctx.cap-2);
 }
 // 넘친 글 맞추기(빠르게): ① 가운데 문장 하나를 빼서 목표 폭(95%~상한) 안에 들면 그대로(AI 없이)
 // ② 조금만 넘쳐서 문장을 빼면 모자라게 되면, 가장 긴 문장 둘을 AI 가 넘친 만큼만 줄여 쓰게 함(다른 문장은 그대로) ③ 그것도 안 되면 ①의 결과
 async function shrinkToFit(ctx, text, signal, onRetry){
   if (neisBytes(text) <= ctx.cap) return text;
-  const cut1 = trimKeepEnd(text, ctx);
+  const nCut = ctx.cutNotes ? ctx.cutNotes.length : 0;
+  const cut1 = trimKeepEnd(text, ctx), wasCut = ctx.cutNotes && ctx.cutNotes.length > nCut;
+  const dropCut = () => { if (ctx.cutNotes) ctx.cutNotes.length = nCut; };
   // 가운데 문장을 빼서 맞춘 것만(끝 문장이 그대로) 바로 받아들임 — trimKeepEnd 가 못 맞춰 뒤에서 자른 글이면 먼저 줄여 쓰기를 해 봄
   const ends = t => { const a = sentencesOf(t); return a.length ? a[a.length-1] : ""; };
-  if (neisBytes(cut1) >= ctx.minB && ends(cut1) === ends(text)) return cut1;
+  if (!wasCut && neisBytes(cut1) >= ctx.minB && ends(cut1) === ends(text)) return cut1;
   const flat = splitParas(text).flat(), g = lenGoal(text, ctx), cut = Math.max(4, g.n - g.goal);
   const idx = flat.map((s,i)=>[charCount(s), i]).sort((a,b)=>b[0]-a[0]).slice(0, Math.min(2, flat.length)).map(x=>x[1]);
-  const T = new Map(idx.map(i=>[i, ["뜻과 사실은 그대로 두고 꾸뱈말과 겹치는 말을 덜어 약 "+Math.ceil(cut/idx.length)+"자 줄여 쓸 것(지금보다 길어지면 안 됨)"]]));
-  const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:3000, used:ctx.used})), neisBytes(text));
+  const T = new Map(idx.map(i=>[i, ["뜻과 사실은 그대로 두고 꾸밈말과 겹치는 말을 덜어 약 "+Math.ceil(cut/idx.length)+"자 줄여 쓸 것(지금보다 길어지면 안 됨)"]]));
+  const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T, true), signal, onRetry, {json:true, maxTokens:3000, used:ctx.used})), neisBytes(text), ctx);
   if (!cand.changed) return cut1;
   const next = normalizeParagraphs(cand.text, ctx.paras), A = assess(text, ctx), B = assess(next, ctx);
   if (B.bytes > ctx.cap || B.bytes < ctx.minB || mustWorse(mustCounts(text, A, ctx, []), mustCounts(next, B, ctx, []))) return cut1;
+  dropCut();   // AI 가 줄여 쓴 글을 씀 — 앞에서 잘랐던 안내는 지움
   return next;
 }
+// 답한 모델을 차례대로(연달아 같은 모델은 한 번) — Set 이면 A→B→A 가 'A → B'로 보였음(2026-12-01 재검수). 카드 'AI:' 표시·분량 보정에 씀
+class UsedSeq { constructor(){ this.seq = []; } add(m){ if (m && this.seq[this.seq.length-1]!==m) this.seq.push(m); return this; } get size(){ return this.seq.length; } [Symbol.iterator](){ return this.seq[Symbol.iterator](); } }
 function genContext(subj, stu){
   const max = catOf(subj.cat).max;
   const base = Math.min(Number(subj.target)||max, max);
@@ -1080,7 +1145,8 @@ function genContext(subj, stu){
   const paras = parasFor(subj, stu);
   const minC = Math.round(minB/2.6), maxC = Math.round(target/2.6);
   // 분량 자동 보정: 허용 폭(95%~상한)의 가운데를 겨냥하고, 이 AI 가 청한 글자 수의 몇 배를 써 왔는지(lenCalK)로 나눔
-  const lenF = ((minB+cap)/2/target) / lenCalK();
+  const calKey = lenCalKey(), prov = mode==="key" ? curProv() : mode;   // 보정 열쇠는 요청을 시작할 때 정함
+  const lenF = ((minB+cap)/2/target) / lenCalK(calKey);
   const askGoal = Math.round(maxC*lenF), askLo = Math.round(askGoal*0.97), askHi = Math.round(askGoal*1.03);
   const sentences = Math.max(4, Math.round(askGoal/55));
   const key = pkey(subj);
@@ -1096,8 +1162,8 @@ function genContext(subj, stu){
   const lengthRule = "[분량 - 반드시 지킬 것] 공백 포함 "+askLo+"~"+askHi+"자(약 "+askGoal+"자, 나이스 "+target+"바이트)로 쓰세요. 이보다 짧아도 길어도 안 됩니다(넘치면 문장이 잘립니다). 문장 "+sentences+"~"+(sentences+2)+"개가 알맞습니다. "+(paras===2 ? "첫 문단 약 "+Math.round(askGoal*0.55)+"자, 둘째 문단 약 "+(askGoal-Math.round(askGoal*0.55))+"자로 쓰세요. " : "")+(subj.cat==="행특" ? "분량이 짧으니 대표 장면 한두 개를 깊이 있게 쓰고, 활동을 나열하지 마세요." : "짧게 끝내지 말고, 각 활동마다 과정과 의미를 충분히 풀어 쓰세요.")
     + (thin ? " "+thinFill(subj.cat) : "") + " 분량을 채우려고 새 사실·장면을 만들거나 평가·꾸밈말을 부풀리지 마세요.";
   const system = baseText + "\n\n" + variety + (levelText ? "\n\n" + levelText : "") + "\n\n" + lengthRule + (paras===1 ? "\n\n" + PARA_ONE : "");
-  return {max, target, minB, cap, minC, maxC, lenF, askGoal, askLo, askHi, used: new Set(), sentences, paras, thin, cat: subj.cat, base: baseText, variety, level, levelText, lengthRule, system, presetKey: usePreset ? "p:"+stu.preset : "tab",
-    essay: maskEssay(stu.essay, stu), rawEssay: stu.essay, name: stu.name, others: othersOf(subj, stu)};
+  return {max, target, minB, cap, minC, maxC, lenF, calKey, prov, cutNotes: [], askGoal, askLo, askHi, used: new UsedSeq(), sentences, paras, thin, cat: subj.cat, base: baseText, variety, level, levelText, lengthRule, system, presetKey: usePreset ? "p:"+stu.preset : "tab",
+    essay: maskEssay(stu.essay, stu), rawEssay: stu.essay, name: stu.name, sid: stu.sid, others: othersOf(subj, stu)};
 }
 // draft 를 주면(고쳐 쓰기) 그 글의 바이트/글자 비율로 셈한 글자 수를, 없으면(첫 요청) 보정한 글자 수를 적음
 function checklist(ctx, draft){
@@ -1131,28 +1197,28 @@ function needsFix(st){
 }
 function fixAsk(ctx, draft, st){
   const items = fixItems(ctx, draft, st);
-  return "[고쳐 쓰기 요청]\n아래 [초안]을 위 지침에 맞게 고쳐 완성본 전체를 다시 쓰세요. 고칠 점 외의 문장은 되도록 그대로 살리세요.\n\n[고칠 점]\n"
+  return maskDraft("[고쳐 쓰기 요청]\n아래 [초안]을 위 지침에 맞게 고쳐 완성본 전체를 다시 쓰세요. 고칠 점 외의 문장은 되도록 그대로 살리세요.\n\n[고칠 점]\n"
     + items.map((x,i)=>(i+1)+") "+x).join("\n")
-    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + draft + "\n\"\"\"\n\n" + checklist(ctx, draft);
+    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + maskDraft(draft, ctx) + "\n\"\"\"\n\n" + checklist(ctx, draft), ctx);
 }
 function fixItems(ctx, draft, st){
   const items=[];
   const g = lenGoal(draft, ctx), n = g.n;
   if (st.short) items.push("분량이 모자람: 지금 약 "+n+"자 → "+g.lo+"~"+g.hi+"자로 늘릴 것. 활동을 서술한 문장 바로 뒤에 그 장면이 보여주는 역량이나 태도를 평가하는 문장을 덧붙이고, 소감문에 있는데 초안에서 빠진 방법·자료·과정·맡은 역할을 살려 넣을 것. 평가 문장의 서술어는 모두 다르게 쓰고, 소감문에 없는 장면(협업, 갈등 조정, 리더십 발휘 등)이나 활동·결과를 새로 만들면 절대 안 됨.");
   if (st.long) items.push("분량이 넘침: 지금 약 "+n+"자 → "+g.lo+"~"+g.hi+"자로 줄일 것. 겹치는 평가 문장과 꾸밈말부터 덜어 내고 활동 사실은 남길 것.");
-  st.issues.filter(i=>!i.len).forEach(i=>items.push(i.fix));
+  st.issues.filter(i=>!i.len && i.kind!=="acts").forEach(i=>items.push(i.fix));   // 소감문에서 못 찾은 행동은 낱말 점검이라 자동 고쳐 쓰기에 넣지 않음(칩을 누르면 고침)
   return items;
 }
 // 분량만 맞추기: 글자 수를 콕 집어(지금 몇 자 → 몇 자, 몇 자 더/덜) 다시 쓰게 함
 function lengthAsk(ctx, draft){
-  return "[분량 맞추기 요청]\n아래 [초안]의 분량만 맞춰 완성본 전체를 다시 쓰세요. 분량과 관계없는 문장은 되도록 그대로 두고, 문단 수와 문체 규칙도 그대로 지키세요.\n\n[고칠 점]\n"
+  return maskDraft("[분량 맞추기 요청]\n아래 [초안]의 분량만 맞춰 완성본 전체를 다시 쓰세요. 분량과 관계없는 문장은 되도록 그대로 두고, 문단 수와 문체 규칙도 그대로 지키세요.\n\n[고칠 점]\n"
     + lenFix(draft, ctx)
-    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + draft + "\n\"\"\"\n\n" + checklist(ctx, draft);
+    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + maskDraft(draft, ctx) + "\n\"\"\"\n\n" + checklist(ctx, draft), ctx);
 }
 // ---------- 문장만 콕 집어 고치기 ----------
 // 글 전체를 다시 쓰게 하면 다른 문장에서 새 문제가 생기고 길이도 흔들려 고친 글을 버리게 된다.
 // 그래서 문제가 있는 문장만 번호로 집어 AI가 그 문장만 바꿔 오게 하고(JSON), 나머지 문장은 이 화면에서 그대로 붙인다.
-function splitParas(text){ return String(text||"").split("\n").map(p=>p.trim()).filter(Boolean).map(p=>p.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean)); }
+function splitParas(text){ return String(text||"").split("\n").map(p=>p.trim()).filter(Boolean).map(sentUnits).filter(p=>p.length); }
 const joinParas = ps => ps.map(p=>p.join(" ")).join("\n");
 const finalWord = s => { const w = String(s).replace(/[.!?\s]+$/,"").split(/\s+/).pop()||""; return w.length>=2 ? w : ""; };
 const OTHER_ENDS = "~임/~됨/~보임/~드러남/~나타남/~엿보임/~두드러짐/~지님/~갖춤";
@@ -1183,38 +1249,54 @@ function sentenceTargets(text, issues, ctx){
     else if (kind==="name"){ const nm = String(ctx.name||"").trim(); flat.forEach((s,i)=>{ if ((nm.length>=2 && s.includes(nm)) || s.includes("○○")) add(i, "학생 이름(또는 ○○)을 빼고 주어 없이 쓸 것"); }); }
     else if (kind==="digits" && essay){ const have = new Set(nums(essay)); flat.forEach((s,i)=>{ const ex = nums(s).filter(x=>!have.has(x)); if (ex.length) add(i, "소감문에 없는 숫자("+ex.join(", ")+")를 빼고 숫자 없이 쓸 것"); }); }
     else if (kind==="titles" && essay) flat.forEach((s,i)=>{ const ts = [...s.matchAll(/[『《「<]([^』》」>\n]{2,40})[』》」>]/g)].map(m=>m[1]).filter(x=>!squash(essay).includes(squash(x))); if (ts.length) add(i, "소감문에 없는 제목("+ts.join(", ")+")을 빼고 쓸 것"); });
-    else if (kind==="meta") flat.forEach((s,i)=>{ if (META_RE.test(s)) add(i, "소감문·자료를 가리키는 말(소감문에는, 기록되지 않았으나 등)을 빼고 교사가 수업에서 관찰한 사실처럼 쓸 것"); });
-    else if (kind==="teacher") flat.forEach((s,i)=>{ if (TEACHER_RE.test(s)) add(i, "교사가 한 일·바람(안내함, 지도함, ~할 필요가 있음)이 아니라 학생이 실제로 한 행동과 드러난 역량으로 끝낼 것"); });
+    else if (kind==="meta") flat.forEach((s,i)=>{ if (metaSents([s]).length) add(i, "소감문·자료를 가리키는 말(소감문에는, 기록되지 않았으나 등)을 빼고 교사가 수업에서 관찰한 사실처럼 쓸 것"); });
+    else if (kind==="teacher") flat.forEach((s,i)=>{ if (teacherSents([s]).length) add(i, "교사가 한 일·바람(안내함, 지도함, ~할 필요가 있음)이 아니라 학생이 실제로 한 행동과 드러난 역량으로 끝낼 것"); });
     else if (kind==="plan"){ if (essay.trim().length >= 10 && !FUTURE_RE.test(essay)) flat.forEach((s,i)=>{ if (PLAN_RE.test(s)) add(i, "소감문에 계획·다짐이 없으니 계획·후속 탐구 대신 이미 한 활동의 의미나 드러난 역량으로 바꿔 쓸 것"); }); }
     else if (kind==="acts") actsMissing(text, essay).forEach(([lab,dr])=>flat.forEach((s,i)=>{ if (dr.test(s)) add(i, "소감문에서 '"+lab+"'에 해당하는 행동을 찾지 못했으니, 소감문에 없으면 그 행동을 빼고 소감문에 있는 행동으로 바꿔 쓸 것(같은 뜻의 다른 말로 있으면 문장을 그대로 돌려줄 것)"); }));
     else if (kind==="similar") similarIn(flat, ctx.others).forEach(x=>add(x.i, "같은 탭의 다른 학생 글에 거의 같은 문장이 있으니, 뜻과 사실은 그대로 두고 이 학생 소감문에 나온 구체적인 장면·자료·표현으로 바꿔 쓸 것(흔한 평가 문구를 그대로 쓰지 말 것)"));
   }
   return {flat, T};
 }
-function sentenceFixAsk(ctx, flat, T){
+// lenMode: 분량용 호출(줄여 쓰기·늘려 쓰기) — '글자 수는 비슷하게'와 '약 n자 줄여/늘려'가 부딪히지 않게 그 줄을 바꿈(2026-12-01 재검수)
+function sentenceFixAsk(ctx, flat, T, lenMode){
   const used = [...new Set(flat.filter((s,i)=>!T.has(i)).map(finalWord).filter(Boolean))];
   const g = lenGoal(flat.join(" "), ctx), room = Math.max(0, g.hi - g.n);   // 상한까지 남은 글자 수
-  return "[문장 고치기 요청]\n아래 [글]은 생기부 글을 한 줄에 한 문장씩 번호를 붙여 적은 것입니다. [고칠 문장]에 적힌 번호의 문장만, 적힌 고칠 점대로 고쳐 쓰세요.\n"
-    + "- 고칠 점이 문체(끝맺음·서술어·첫머리)에 관한 것이면 뜻과 사실은 그대로 두고, 근거 없는 내용을 빼거나 바꾸라는 것이면 그 부분만 소감문에 있는 사실로 바꾸세요. 글자 수는 원래 문장과 비슷하게(10자 안팎 차이) 유지하세요.\n"
+  return maskDraft("[문장 고치기 요청]\n아래 [글]은 생기부 글을 한 줄에 한 문장씩 번호를 붙여 적은 것입니다. [고칠 문장]에 적힌 번호의 문장만, 적힌 고칠 점대로 고쳐 쓰세요.\n"
+    + "- 고칠 점이 문체(끝맺음·서술어·첫머리)에 관한 것이면 뜻과 사실은 그대로 두고, 근거 없는 내용을 빼거나 바꾸라는 것이면 그 부분만 소감문에 있는 사실로 바꾸세요. "+(lenMode ? "글자 수는 [고칠 문장]에 적힌 만큼만 줄이거나 늘리세요." : "글자 수는 원래 문장과 비슷하게(10자 안팎 차이) 유지하세요.")+"\n"
     + "- 끝맺음만 바꾸면 되는 문장은 끝맺음만 바꾸고 평가를 덧붙이지 마세요. 고친 문장을 모두 합쳐 지금보다 "+room+"자 넘게 길어지면 안 됩니다(분량 상한을 넘으면 고친 문장이 버려집니다).\n"
     + "- 끝맺음은 바로 앞뒤 문장과 다른 명사형으로 하고 '~다.'로 끝내지 마세요. [이미 쓴 서술어]는 다시 쓰지 마세요.\n"
     + "- '학생', '대회', '또한'과 금지 서술어(알게 됨, 배움, 생각해 봄, 느낌, 깨달음, 생각함, 이해함, 다짐함, 함양함)를 새로 넣지 말고, 소감문에 없는 사실·숫자·이름도 넣지 마세요.\n\n"
     + "[고칠 문장]\n" + [...T].sort((a,b)=>a[0]-b[0]).map(([i,ms])=>(i+1)+"번: "+ms.join(" / ")).join("\n")
     + (used.length ? "\n\n[이미 쓴 서술어]\n" + used.join(", ") : "")
-    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + flat.map((s,i)=>(i+1)+". "+s).join("\n")
-    + "\n\n고친 문장만 JSON 하나로 답하세요. 번호를 키로, 고친 문장 하나를 값으로 씁니다. 예: {\"3\": \"고친 3번 문장.\", \"5\": \"고친 5번 문장.\"}";
+    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + flat.map((s,i)=>(i+1)+". "+maskDraft(s, ctx)).join("\n")
+    + "\n\n고친 문장만 JSON 하나로 답하세요. 번호를 키로, 고친 문장 하나를 값으로 씁니다. 예: {\"3\": \"고친 3번 문장.\", \"5\": \"고친 5번 문장.\"}", ctx);
 }
 // capBytes 를 주면 고친 문장이 길어져 그 바이트를 넘기는 고침은 건너뜀(줄어드는 고침부터 넣음) — 고친 뒤 상한을 넘어 통째로 버려지거나 문장이 잘리지 않게(2026-12-01 실측)
-function applySentenceFix(text, T, data, capBytes){
+function applySentenceFix(text, T, data, capBytes, ctx){
   if (data && !Array.isArray(data) && typeof data==="object" && (data.fixes||data.sentences)) data = data.fixes||data.sentences;
   const get = i => { if (Array.isArray(data)){ const h = data.find(x=>x && Number(x.no ?? x.번호 ?? x.n ?? x.id)===i+1); return h && (h.text ?? h.문장 ?? h.sentence); } return data ? (data[String(i+1)] ?? data[i+1]) : undefined; };
   // 바꾸어 넣을 문장을 먼저 실제로 들어갈 꼴(번호 떼고 마침표 붙임)로 만들어 두고, 예산도 그 글로 셈
   const fl = splitParas(text).flat(), repl = new Map();
   T.forEach((_,i)=>{
     const s = fl[i]; let v = get(i); if (s===undefined || typeof v!=="string") return;
-    v = cleanup(v).replace(/\s*\n+\s*/g," ").replace(/^\d{1,2}\s*[.)번:]\s*/,"").trim();
+    // cleanup 은 끝의 따옴표를 무조건 떼어 인용문(“비교함.”)의 닫는 따옴표가 사라졌음 → 따옴표는 남기고,
+    // 답 전체를 감싼 따옴표 한 쌍만 벗김(2026-12-01 재검수 — 인치 4" · 기호 설명 " · 새 인용문을 짐작하지 않음)
+    v = cleanup(v, true);   // 코드 블록·머리말([수정문])·번호는 걷고 따옴표는 남김
+    // 벗기는 조건: 원래 문장이 따옴표로 시작하지 않았고, 둥근 따옴표는 안쪽에서 짝이 어긋나지 않을 때(“관찰”과 … “뚜렷함.” 의 첫·끝을 한 쌍으로 보지 않게)
+    const nestOk = inner => { let d1=0, d2=0; for (const ch of inner){ if (ch==="“") d1++; else if (ch==="”" && --d1<0) return false; else if (ch==="‘") d2++; else if (ch==="’" && --d2<0) return false; } return true; };
+    if (v.length>1 && /^["“'‘`]/.test(v) && /["”'’`]$/.test(v) && !/^["“'‘`]/.test(s) && nestOk(v.slice(1,-1))) v = v.slice(1,-1).trim();
+    v = v.replace(/\s*\n+\s*/g," ").replace(/^\d{1,2}\s*[.)번:]\s*/,"").trim();
     if (!v || v===s) return;
-    if (/[.!?]$/.test(s) && !/[.!?]$/.test(v)) v += ".";
+    if (ctx){
+      const norm = x => cleanup(x).replace(/\s*\n+\s*/g," ").replace(/^\d{1,2}\s*[.)번:]\s*/,"").replace(/[.!?]+$/,"").trim();
+      if (norm(v)===norm(maskDraft(s, ctx)) || norm(v)===norm(s)) return;   // 가린 문장을 그대로 돌려준 것
+      const nm = String(ctx.name||"").trim(), sid = String(ctx.sid||"").trim();
+      if (nm.length>=2 && s.includes(nm) && !s.includes("○○")) v = v.split("○○").join(nm);
+      if (sid.length>=5 && s.includes(sid) && !s.includes("(학번)")) v = v.split("(학번)").join(sid);
+      if (v===s) return;
+    }
+    // cleanup 이 답 끝의 닫는 따옴표를 떼므로 짝이 안 맞으면 되붙임(“비교함.” → “비교함.)
+    if (/[.!?]["'”’」』]*$/.test(s) && !/[.!?]["'”’」』]*$/.test(v)) v += ".";
     if (v!==s) repl.set(i, v);
   });
   if (capBytes){
@@ -1261,31 +1343,34 @@ function addMoreAsk(ctx, text){
   const each = Math.max(25, Math.min(70, Math.round(need/nAdd))), room = Math.max(each, g.hi - g.n);   // 한 문장 길이와 더할 수 있는 최대 글자 수(상한까지)
   const per = ps.length>1 ? [Math.ceil(nAdd/2), Math.floor(nAdd/2)] : [nAdd];
   const used = [...new Set(ps.flat().map(finalWord).filter(Boolean))];
-  return "[문장 더하기 요청]\n아래 [글]은 생기부 글을 문단마다 한 줄에 한 문장씩 적은 것입니다. 분량이 모자라 약 "+need+"자를 더 써야 합니다. 이미 있는 문장은 그대로 두고, 더할 새 문장만 쓰세요.\n"
+  return maskDraft("[문장 더하기 요청]\n아래 [글]은 생기부 글을 문단마다 한 줄에 한 문장씩 적은 것입니다. 분량이 모자라 약 "+need+"자를 더 써야 합니다. 이미 있는 문장은 그대로 두고, 더할 새 문장만 쓰세요.\n"
     + "- " + ps.map((p,i)=>(i+1)+"문단에 "+(per[i]||0)+"문장").filter((x,i)=>per[i]).join(", ") + "(한 문장 "+each+"자 안팎, 더한 문장을 모두 합쳐 "+room+"자를 넘지 않게. 넘으면 더한 문장이 빠집니다). 새 문장은 그 문단의 마지막 문장 바로 앞에 들어갑니다.\n"
     + "- 소감문에 있는 활동의 과정·방법·자료·맡은 역할을 더 자세히 풀거나, 그 활동을 과목에서 다루는 개념·원리와 이어 설명하거나, 이미 쓴 장면이 보여 주는 역량·태도를 평가하세요. 이미 있는 문장과 같은 내용을 되풀이하지 마세요.\n"
     + "- 소감문에 없는 활동·결과·숫자·도서·인물은 만들지 마세요. '학생', '대회', '또한'과 금지 서술어(알게 됨, 배움, 생각해 봄, 느낌, 깨달음, 생각함, 이해함, 다짐함, 함양함)를 쓰지 마세요.\n"
     + "- 끝맺음은 ~함/~임/~됨/~보임/~드러남/~지님 같은 명사형으로 하되 앞뒤 문장과 겹치지 않게 하고 '~다.'로 끝내지 마세요. [이미 쓴 서술어]는 다시 쓰지 마세요.\n\n"
     + (used.length ? "[이미 쓴 서술어]\n" + used.join(", ") + "\n\n" : "")
-    + "[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + ps.map((p,i)=>"("+(i+1)+"문단)\n"+p.join("\n")).join("\n")
-    + "\n\n더할 문장만 JSON 하나로 답하세요. 문단 번호를 키로, 그 문단에 더할 문장 배열을 값으로 씁니다. 예: {\"1\": [\"새 문장.\"], \"2\": [\"새 문장.\"]}";
+    + "[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + ps.map((p,i)=>"("+(i+1)+"문단)\n"+p.map(s=>maskDraft(s, ctx)).join("\n")).join("\n")
+    + "\n\n더할 문장만 JSON 하나로 답하세요. 문단 번호를 키로, 그 문단에 더할 문장 배열을 값으로 씁니다. 예: {\"1\": [\"새 문장.\"], \"2\": [\"새 문장.\"]}", ctx);
 }
 // maxAdd 를 주면 더하는 문장을 그 수까지만(많이 더한 문단의 뒤 문장부터 덜어 냄) — 넘칠 때 원래 문장을 자르지 않고 더하는 문장을 줄이려고
-function applyAddMore(text, data, maxAdd){
+// keep(숫자)를 주면 더할 문장 후보(1문단 것부터 차례로 0,1,2…번) 가운데 그 비트가 켜진 것만 넣음 — addMore 가 상한 안에서 가장 알맞은 조합을 고를 때 씀(2026-12-01 재검수)
+function applyAddMore(text, data, maxAdd, keep, info){
   const ps = splitParas(text);
   const key = x => String(x).replace(/[\s.,!?·'"‘’“”]/g,"");
   const seen = new Set(ps.flat().map(key)), heads = new Set(ps.flat().map(x=>key(x).slice(0,15)));
   if (data && typeof data==="object" && !Array.isArray(data) && (data.add||data.sentences)) data = data.add||data.sentences;
   if (Array.isArray(data)) data = {"1": data};
   if (!data || typeof data!=="object") return text;
-  let added = 0; const adds = [];
+  let added = 0, gi = 0; const adds = [];
   ps.forEach((p,i)=>{
     let xs = data[String(i+1)] || data[i+1]; if (typeof xs==="string") xs=[xs];
     xs = (Array.isArray(xs)?xs:[]).map(x=>cleanup(String(x||"")).replace(/\s+/g," ").trim()).filter(x=>x.replace(/[\s.!?]/g,"").length>5)
       .map(x=>/[.!?]$/.test(x) ? x : x+".")
       .filter(x=>{ const k=key(x); if (seen.has(k) || heads.has(k.slice(0,15))) return false; seen.add(k); heads.add(k.slice(0,15)); return true; });
+    if (keep !== undefined) xs = xs.filter(()=>{ const on = gi < 8 && ((keep >> gi) & 1); gi++; return !!on; }); else gi += xs.length;
     adds[i] = xs;
   });
+  if (info) info.n = gi;
   if (maxAdd !== undefined){
     let total = adds.reduce((a,x)=>a+(x ? x.length : 0), 0);
     while (total > Math.max(0, maxAdd)){ let j = -1; adds.forEach((x,i)=>{ if (x && x.length && (j<0 || x.length >= adds[j].length)) j = i; }); if (j<0) break; adds[j].pop(); total--; }
@@ -1303,7 +1388,7 @@ async function stretchMore(ctx, text, g, signal, onRetry){
   const up = Math.max(6, g.goal - g.n);
   const idx = flat.map((s,i)=>[charCount(s), i]).filter(x=>flat.length===1 || x[1] < flat.length-1).sort((a,b)=>a[0]-b[0]).slice(0, 2).map(x=>x[1]);
   const T = new Map(idx.map(i=>[i, ["소감문에 있는 방법·자료·과정을 살려 약 "+Math.ceil(up/idx.length)+"자 늘려 쓸 것(소감문에 없는 사실은 만들지 말 것)"]]));
-  const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:3000, used:ctx.used})), ctx.cap);
+  const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T, true), signal, onRetry, {json:true, maxTokens:3000, used:ctx.used})), ctx.cap, ctx);
   if (!cand.changed) return text;
   const next = normalizeParagraphs(cand.text, ctx.paras), A = assess(text, ctx), B = assess(next, ctx);
   const lenPen = st => (st.bytes<ctx.minB ? (ctx.minB-st.bytes)/ctx.target*100 : 0) + (st.bytes>ctx.cap ? (st.bytes-ctx.cap)/ctx.target*40 : 0);
@@ -1312,13 +1397,24 @@ async function stretchMore(ctx, text, g, signal, onRetry){
 }
 async function addMore(ctx, text, signal, onRetry){
   const g0 = lenGoal(text, ctx);
-  if (g0.hi - g0.n < 45) return {text: await stretchMore(ctx, text, g0, signal, onRetry)};
+  // 모자란 양(하한까지)이 한 문장보다 적으면 있는 문장을 늘려 씀(2026-12-01 재검수: 예전엔 '상한까지 45자 미만'이라 목표 1500B 에서는 한 번도 안 탐)
+  if (g0.lo - g0.n < 45) return {text: await stretchMore(ctx, text, g0, signal, onRetry)};
   const data = parseJsonLoose(await callAI(ctx.system, addMoreAsk(ctx, text), signal, onRetry, {json:true, maxTokens:3000, used:ctx.used}));
-  let next = applyAddMore(text, data);
-  if (next===text) return {text};
-  // 넘치면 원래 문장을 자르지 않고 더하는 문장 수를 줄임. 한 문장만 더해도 넘치면 그대로 둠(2026-12-01 실측: 더한 문장 때문에 소감문 근거가 있는 원래 문장이 잘렸음)
-  for (let n = splitParas(next).flat().length - splitParas(text).flat().length - 1; neisBytes(next) > ctx.cap && n >= 1; n--) next = applyAddMore(text, data, n);
-  if (neisBytes(next) > ctx.cap) return {text};
+  const info = {}, all = applyAddMore(text, data, undefined, undefined, info);
+  if (all===text) return {text};
+  // 넘치면 원래 문장을 자르지 않고, 더할 문장 가운데 상한 안에 들면서 가장 길게(목표에 가장 가깝게) 되는 조합을 고름.
+  // (2026-12-01 재검수: 예전엔 뒤 문장부터 덜어 내서, 짧은 후보 하나만 넣으면 맞는데도 원래 글로 돌아감)
+  let next = all;
+  if (neisBytes(all) > ctx.cap){
+    const m = Math.min(8, info.n||0);   // 실제 후보 수(문장 수 차이로 세면 영문으로 끝난 후보가 붙어 적게 셌음)
+    const fits = [];
+    for (let mask=1; mask < (1<<m); mask++){ const t = applyAddMore(text, data, undefined, mask), b = neisBytes(t); if (b <= ctx.cap) fits.push({t, b}); }
+    fits.sort((x,y)=>y.b-x.b);
+    const A0 = assess(text, ctx), pen = st => (st.bytes<ctx.minB ? (ctx.minB-st.bytes)/ctx.target*100 : 0);
+    const okFit = fits.find(f=>{ const B = assess(f.t, ctx); return !mustWorse(mustCounts(text, A0, ctx, []), mustCounts(f.t, B, ctx, [])) && pen(B) < pen(A0); });
+    if (!okFit) return {text};
+    next = okFit.t;
+  }
   const A = assess(text, ctx), B = assess(next, ctx);
   const lenPen = st => (st.bytes<ctx.minB ? (ctx.minB-st.bytes)/ctx.target*100 : 0) + (st.bytes>ctx.cap ? (st.bytes-ctx.cap)/ctx.target*40 : 0);
   if (mustWorse(mustCounts(text, A, ctx, []), mustCounts(next, B, ctx, []))) return {text};
@@ -1335,7 +1431,7 @@ async function fixSentences(ctx, text, kinds, signal, onRetry, rounds=2){
     let data = null; calls++;
     try{ data = parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:4000, used:ctx.used})); }
     catch(e){ if (["stop","fatal","limit"].includes(e.kind)) throw e; misses++; continue; }
-    const cand = applySentenceFix(cur, T, data, Math.max(ctx.cap, neisBytes(cur)));
+    const cand = applySentenceFix(cur, T, data, Math.max(ctx.cap, neisBytes(cur)), ctx);
     const next = cand.changed ? normalizeParagraphs(cand.text, ctx.paras) : cur;
     if (cand.changed && fixBetter(cur, next, ctx, kinds)){ cur = next; misses = 0; } else misses++;
   }
@@ -1351,15 +1447,15 @@ const CONTENT_MSG = {
   B: "어느 학생에게나 쓸 수 있는 평가이니, 이 학생 소감문에 나온 구체적인 장면·자료·표현을 근거로 고쳐 쓸 것",
   C: "교사가 마련한 활동을 학생이 기획한 것처럼 쓰거나 교사가 한 일을 쓴 문장이니, 학생이 실제로 한 행동으로 고쳐 쓸 것"
 };
-const CONTENT_NAME = {A:"근거 없음", B:"누구에게나 쓸 수 있는 문장", C:"주체가 바뀜"};
+const CONTENT_NAME = {A:"근거 없음", B:"누구에게나 쓸 수 있는 문장", C:"주체가 바뀜", R:"AI가 고쳐 씀 — 소감문 근거를 한 번 더 확인", SKIP:"내용 점검을 건너뜀", FAIL:"내용 점검을 못 함", CUT:"분량 때문에 잘림"};
 function contentAsk(ctx, flat){
-  return "[내용 점검 요청]\n아래 [글]은 [학생 소감문]을 바탕으로 쓴 생기부 글을 한 줄에 한 문장씩 번호를 붙여 적은 것입니다. 문장마다 아래 세 가지에 해당하는지 따져, 분명히 해당하는 문장만 고르세요.\n"
+  return maskDraft("[내용 점검 요청]\n아래 [글]은 [학생 소감문]을 바탕으로 쓴 생기부 글을 한 줄에 한 문장씩 번호를 붙여 적은 것입니다. 문장마다 아래 세 가지에 해당하는지 따져, 분명히 해당하는 문장만 고르세요.\n"
     + "A(근거 없음): 소감문에 없는 활동·행동·결과·계획·역할·동기·숫자를 학생이 한 일처럼 쓴 문장. 소감문에 있는 사실을 교사가 해석하거나 평가한 문장, 같은 뜻을 다른 말로 옮긴 문장은 해당하지 않음.\n"
     + "B(누구에게나): 이 학생의 구체적인 장면·자료 없이 어느 학생에게나 붙일 수 있는 평가 문장. 같은 문장이나 바로 앞 문장의 사실을 근거로 삼은 평가는 해당하지 않음.\n"
     + "C(주체 바뀜): 교사가 마련한 수업 활동·자료·방법을 학생이 스스로 기획·설계한 것처럼 쓴 문장, 또는 교사가 한 일(안내·지도·조언)을 쓴 문장.\n"
     + "해당하는 문장이 없으면 {} 만 답하세요. 애매하면 고르지 마세요.\n\n"
-    + "[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + flat.map((s,i)=>(i+1)+". "+(String(ctx.name||"").trim().length>=2 ? s.split(String(ctx.name).trim()).join("○○") : s)).join("\n")   // 글에 이름이 남아 있어도 가려서 보냄
-    + "\n\nJSON 하나로만 답하세요. 문장 번호를 키로, 기호(A·B·C)와 짧은 까닭을 값으로 씁니다. 예: {\"3\": \"A: 소감문에 발표한 내용이 없음\", \"7\": \"B\"}";
+    + "[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[글]\n" + flat.map((s,i)=>(i+1)+". "+maskDraft(s, ctx)).join("\n")   // 글에 이름·연락처가 남아 있어도 가려서 보냄
+    + "\n\nJSON 하나로만 답하세요. 문장 번호를 키로, 기호(A·B·C)와 짧은 까닭을 값으로 씁니다. 예: {\"3\": \"A: 소감문에 발표한 내용이 없음\", \"7\": \"B\"}", ctx);
 }
 // AI 답(JSON) → 고칠 문장 번호와 고칠 점(T), 까닭(why). 문장의 절반을 넘게 고르면(지나치게 엄한 답) 앞에서부터 절반만 고침
 function contentTargets(flat, data){
@@ -1390,23 +1486,29 @@ function contentBetter(before, after, ctx){
 }
 async function contentPass(ctx, text, signal, onRetry){
   const flat = splitParas(text).flat();
-  if (flat.length < 2 || String(ctx.essay||"").trim().length < 10) return {text, notes:[]};
+  // 건너뛸 때도 까닭을 카드에 남김(2026-12-01 재검수: 조용히 건너뛰면 점검을 통과한 것처럼 보였음)
+  if (flat.length < 2 || String(ctx.essay||"").trim().length < 10) return {text, notes: flat.length ? [{s:flat[flat.length-1], code:"SKIP", note: flat.length < 2 ? "글이 한 문장뿐이라" : "소감문이 너무 짧아서(10자 미만)"}] : []};
   let data;
   try{ data = parseJsonLoose(await callAI(CONTENT_SYS, contentAsk(ctx, flat), signal, onRetry, {json:true, maxTokens:2000, used:ctx.used})); }
-  catch(e){ if (["stop","fatal","limit"].includes(e.kind)) throw e; return {text, notes:[]}; }
+  catch(e){ if (["stop","fatal","limit"].includes(e.kind)) throw e; return {text, notes:[{s:flat[flat.length-1], code:"FAIL", note:"AI 오류"}]}; }
+  if (!data || typeof data!=="object" || Array.isArray(data) || data.error) return {text, notes:[{s:flat[flat.length-1], code:"FAIL", note:"AI 답을 읽지 못함"}]};
   const {T, why} = contentTargets(flat, data);
+  if (Object.keys(data).length && !why.size) return {text, notes:[{s:flat[flat.length-1], code:"FAIL", note:"AI 답의 형식이 맞지 않음"}]};
   if (!T.size) return {text, notes:[]};
   const notesOf = cur => { const body = cur.replace(/\s/g,""); return [...why].filter(([i])=>body.includes(flat[i].replace(/\s/g,""))).map(([i,w])=>({s:flat[i], code:w.code, note:w.note})); };
   // 소감문이 아주 짧으면(목표의 30% 미만) 고쳐 쓰게 하지 않고 알리기만 함 — 근거가 두어 문장뿐이라 고치면 같은 사실만 되풀이한 글이 됨(2026-12-01 실측). 선생님이 소감문을 보태거나 직접 고침
   if (ctx.thin) return {text, notes: notesOf(text)};
   let cur = text;
   try{
-    const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:4000, used:ctx.used})));
+    const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:4000, used:ctx.used})), undefined, ctx);
     let next = cand.changed ? normalizeParagraphs(cand.text, ctx.paras) : text;
     if (cand.changed && neisBytes(next) > ctx.cap) next = await shrinkToFit(ctx, next, signal, onRetry);   // 고치다 넘치면 문장 하나를 빼거나 긴 문장만 줄여 맞춤
     if (cand.changed && contentBetter(text, next, ctx)) cur = next;
   }catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = text; throw e; } }
-  return {text: cur, notes: notesOf(cur)};
+  // AI 가 고쳐 쓴 문장은 다시 따져 보지 않았으므로(표현만 바뀌고 근거는 그대로일 수 있음 — 2026-12-01 재검수) '한 번 더 확인'으로 남김
+  const sq = x => x.replace(/\s/g,""), had = new Set(flat.map(sq));
+  const rewritten = cur===text ? [] : splitParas(cur).flat().filter(s=>!had.has(sq(s))).map(s=>({s, code:"R", note:""}));
+  return {text: cur, notes: notesOf(cur).concat(rewritten)};
 }
 // 카드에 보일 '확인할 문장': 지금 결과에 그 문장이 그대로 남아 있는 것만(고쳐 쓰면 저절로 사라짐)
 function aiNotesOf(stu){
@@ -1518,21 +1620,24 @@ async function generateFor(subj, stu, signal, onRetry){
   const ctx = genContext(subj, stu);
   const ask = async user => normalizeParagraphs(cleanup(await callAI(ctx.system, user, signal, onRetry, {used:ctx.used})), ctx.paras);
   USED.set(stu, ctx.used);
-  const trimmed = t => neisBytes(t)>ctx.cap ? trimKeepEnd(t, ctx) : t;   // 넘치면 끝 문장은 두고 가운데 문장을 뺀
-  let best = await ask(firstAsk(ctx));
+  const trimmed = t => neisBytes(t)>ctx.cap ? trimKeepEnd(t, ctx) : t;
+  const sqb = x => String(x).replace(/\s/g,""), cutIn = t => { const body = sqb(t), seen = new Set(); return ctx.cutNotes.filter(n=>{ const k = sqb(n.s); if (seen.has(k) || !body.includes(k)) return false; seen.add(k); return true; }); };   // 같은 문장 알림은 한 번만   // 넘치면 끝 문장은 두고 가운데 문장을 뺀
+  let best = await ask(firstAsk(ctx)), retried = false;
   // 생기부 본문 대신 쓰기 보류·자료 요청 같은 설명을 돌려주면 한 번 더 분명히 요청하고, 그래도면 결과 칸에 넣지 않고 까닭을 알림
   if (refusalOf(best)){
+    retried = true;
     best = await ask(firstAsk(ctx) + "\n\n" + REFUSE_AGAIN);
     if (refusalOf(best)) throw new AIError("refuse", "AI가 생기부 문장 대신 설명을 돌려줘서 넣지 않았어요(소감문이 너무 짧아요). 소감문에 한 활동·과정·느낀 점을 몇 줄 더 적고 다시 생성하세요. — AI의 말: "+best.replace(/\s+/g," ").slice(0,90)+"…");
   }
   let bestSt = assess(best, ctx), bestScore = scoreOf(bestSt, ctx), misses = 0;
-  lenCalNote(ctx, bestSt.bytes, [...ctx.used].pop());   // 이 AI 가 청한 분량의 몇 배를 썼는지 기억(다음 학생 첫 요청에 반영)
+  // 이 AI 가 청한 분량의 몇 배를 썼는지 기억(다음 학생 첫 요청에 반영). 짧은 소감문·거절 뒤 다시 받은 초안은 안 배움(보통보다 짧게 와서 보정을 흔듦)
+  if (!ctx.thin && !retried) lenCalNote(ctx, bestSt.bytes, [...ctx.used].pop());
   // 1) 지침·문체·분량을 함께 고쳐 쓰기(최대 3번)
   for (let round=1; round<=(careful?3:1) && (careful ? needsFix(bestSt) : ruleIssue(bestSt)); round++){
     let cand;
     try{ cand = await ask(fixAsk(ctx, best, bestSt)); }
     catch(e){
-      if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; }
+      if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; }
       break;
     }
     const st = assess(cand, ctx), sc = scoreOf(st, ctx);
@@ -1542,7 +1647,7 @@ async function generateFor(subj, stu, signal, onRetry){
   // 빠르게: 넘친 글을 먼저 맞춤 — 가운데 문장 하나를 빼서 목표 폭에 들면 AI 없이, 조금만 넘쳐서 빼면 모자라게 되면 긴 문장만 줄여 쓰게(AI 1번). 그래도 모자라면 아래에서 문장 더하기
   if (!careful && bestSt.long){
     try{ best = await shrinkToFit(ctx, best, signal, onRetry); }
-    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; } best = trimmed(best); }
+    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; } best = trimmed(best); }
     bestSt = assess(best, ctx); bestScore = scoreOf(bestSt, ctx);
   }
   // 2) 그래도 분량(목표의 95~103%)을 벗어나면: 모자라면 새 문장만 더하고(글 전체를 다시 쓰면 길이가 흔들림), 넘치면 줄여 쓰기(최대 2번, 나아질 때만)
@@ -1551,14 +1656,14 @@ async function generateFor(subj, stu, signal, onRetry){
     if (bestSt.short){
       let r;
       try{ r = await addMore(ctx, best, signal, onRetry); }
-      catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; } break; }
+      catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; } break; }
       if (r.text===best) break;
       best = r.text; bestSt = assess(best, ctx); bestScore = scoreOf(bestSt, ctx); continue;
     }
     let cand;
     try{ cand = await ask(lengthAsk(ctx, best)); }
     catch(e){
-      if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; }
+      if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; }
       break;
     }
     const st = assess(cand, ctx), sc = scoreOf(st, ctx);
@@ -1568,12 +1673,13 @@ async function generateFor(subj, stu, signal, onRetry){
   //    '부정적일 수 있는 말'은 탐구 대상을 가리키는 오탐이 많아 자동으로는 고치지 않음(칩을 누르면 고침)
   //    빠르게(2026-12-01): 넘친 글을 먼저 맞춘 뒤, 문체가 두 가지 이상 걸리거나 문장으로 집히는 꼭 고칠 것이 남았을 때만 한 번(실측: '~함' 반복이 5명 중 4명에게 남았음)
   if (!careful){ best = trimmed(best); bestSt = assess(best, ctx); }
-  const sentKinds = [...new Set(bestSt.issues.map(i=>i.kind).filter(k=>SENTENCE_KINDS.includes(k) && k!=="negsoft"))];
+  // '소감문에서 못 찾은 행동'(acts)은 낱말로 찾아 오탐이 있어 자동으로는 고치지 않음(칩만, 누르면 고침 — 2026-12-01 재검수)
+  const sentKinds = [...new Set(bestSt.issues.map(i=>i.kind).filter(k=>SENTENCE_KINDS.includes(k) && k!=="negsoft" && k!=="acts"))];
   const styleW = bestSt.issues.reduce((a,i)=>a+(i.level==="style" && i.kind!=="negsoft" ? 3 : 0), 0);
   const leftKinds = careful ? sentKinds : (styleW>=6 || bestSt.issues.some(i=>!i.len && i.level!=="style" && SENTENCE_KINDS.includes(i.kind)) ? sentKinds : []);
   if (leftKinds.length){
     try{ const r = await fixSentences(ctx, best, leftKinds, signal, onRetry, careful ? 2 : 1); if (r.text!==best){ best = r.text; bestSt = assess(best, ctx); } }
-    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; } }
+    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; } }
   }
   // 3-2) 내용 점검(꼼꼼하게만): AI 가 문장마다 소감문 근거를 따져, 근거 없는 문장·누구에게나 쓸 수 있는 문장만 고쳐 쓰게 함. 못 고친 문장은 카드에 알림(stu.aiNote)
   let notes = [];
@@ -1583,19 +1689,22 @@ async function generateFor(subj, stu, signal, onRetry){
       if (r.text!==best){
         best = r.text; bestSt = assess(best, ctx);
         // 내용을 고치다 문체(어미 반복 등)가 다시 여럿 걸렸으면 그 문장만 한 번 더 다듬음
-        const ks = [...new Set(bestSt.issues.filter(i=>i.level==="style").map(i=>i.kind).filter(k=>SENTENCE_KINDS.includes(k) && k!=="negsoft"))];
+        const ks = [...new Set(bestSt.issues.filter(i=>i.level==="style").map(i=>i.kind).filter(k=>SENTENCE_KINDS.includes(k) && k!=="negsoft" && k!=="acts"))];
         if (ks.length >= 2){ const r2 = await fixSentences(ctx, best, ks, signal, onRetry, 1); if (r2.text!==best){ best = r2.text; bestSt = assess(best, ctx); } }
       }
     }
-    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); throw e; } }
+    catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = trimmed(best); e.notes = cutIn(e.partial); throw e; } }
   }
-  stu.aiNote = notes.length ? notes : null;
   // 마지막에도 넘치면 끝 문장은 두고 가운데 문장을 빼서 맞춤
   best = trimmed(best);
+  // 카드의 '직접 확인할 문장': 내용 점검 + 분량 때문에 잘린 문장(지금 글에 남아 있는 것만 — aiNotesOf 가 걸러 봄)
+  const allNotes = notes.concat(cutIn(best));
+  stu.aiNote = allNotes.length ? allNotes : null;
   // 4) 맞춤법·띄어쓰기만 고치기(꼼꼼하게만 — 내용이 바뀌면 버리고, 고친 곳은 카드에 표시). 빠르게면 카드의 '바른한글에서 검사'로
   if (!careful){ stu.spell = null; stu.spellOrig = null; return best; }
   const sp = await spellPass(best, ctx, signal, onRetry);
   stu.spell = sp.spell; stu.spellOrig = sp.orig || null;
+  if (stu.aiNote && sp.text !== best){ const a = splitParas(best).flat(), b = splitParas(sp.text).flat(); if (a.length===b.length) stu.aiNote = stu.aiNote.map(n=>{ const i = a.indexOf(n.s); return i>=0 ? Object.assign({}, n, {s:b[i]}) : n; }); }
   return sp.text;
 }
 
@@ -1789,7 +1898,7 @@ function renderPanel(){
 
   const todo = s.students.filter(x=>x.essay.trim() && !x.result.trim()).length;
   const genModeSel = el("select",{id:"genMode", style:"width:auto", disabled:!!running, title:"빠르게: 초안 + 꼭 고칠 것·분량을 고치고, 문체가 여럿 걸리면 그 문장만 한 번 다듬어요(보통 AI 1~3번). 남은 것은 카드의 ‘확인할 것’ 칩을, 맞춤법은 ‘바른한글에서 검사’를 쓰세요.\n꼼꼼하게: 문체·맞춤법에 더해, 글이 소감문에 근거하는지 AI가 문장마다 한 번 더 따져 고쳐요(느림, 많으면 14번).", onchange:e=>{ setPref("genMode", e.target.value==="careful" ? "careful" : ""); setStatus(e.target.value==="careful" ? "꼼꼼하게: 문체·맞춤법에 더해 글이 소감문에 근거하는지도 AI가 한 번 더 따져요(학생 한 명에 AI 많으면 14번, 느림)." : "빠르게: 초안과 꼭 고칠 것·분량을 고치고, 문체가 여럿 걸리면 그 문장만 한 번 다듬어요(학생 한 명에 AI 보통 1~3번).","good"); }},
-    el("option",{value:"", selected:!genCareful()}, "빠르게"), el("option",{value:"careful", selected:genCareful()}, "꼼꼼하게(느림)"));
+    el("option",{value:"", selected:!genCareful()}, "빠르게"), el("option",{value:"careful", selected:genCareful()}, "꼼꼼하게(느림·AI 많이 씀)"));
   const genBtn = el("button",{class:"hl",id:"genAll",disabled: mode==="none" || !!running || todo===0, onclick:()=>generateAll(s)},
     "생기부 생성" + (todo? " ("+todo+"명)":""));
   const stopBtn = el("button",{id:"stopBtn",hidden:!running,onclick:()=>running&&running.ctl.abort()},"중지");
@@ -1928,7 +2037,7 @@ function refreshMeter(card,s,stu){
   if (an){
     const ns = stu.result.trim() && !working.has(stu.id) ? aiNotesOf(stu) : [];
     an.hidden = !ns.length;
-    an.replaceChildren(...(ns.length ? [el("b",{text:"AI 내용 점검 — 직접 확인할 문장 "+ns.length+"개"}), ...ns.slice(0,4).map(n=>el("div",{title:n.s, text:"· 「"+(n.s.length>34 ? n.s.slice(0,34)+"…" : n.s)+"」 "+CONTENT_NAME[n.code]+(n.note ? " ("+n.note+")" : "")}))] : []));
+    an.replaceChildren(...(ns.length ? [el("b",{text:"직접 확인할 문장 "+ns.length+"개"}), ...ns.map(n=>el("div",{title:n.s, text:"· 「"+(n.s.length>34 ? n.s.slice(0,34)+"…" : n.s)+"」 "+(CONTENT_NAME[n.code]||"")+(n.note ? " ("+n.note+")" : "")}))] : []));
   }
   const box = card.querySelector(".checks"); if (!box) return;
   if (!stu.result.trim()){ box.hidden=true; box.replaceChildren(); return; }
@@ -2118,18 +2227,19 @@ function setProg(done,total){ const p=$("#prog"); if(!p) return; p.hidden=false;
 function usedModel(){ return mode==="claude" ? "Claude(이 화면)" : mode==="key" ? ((curProv()==="gemini" && modelOverride) || curModel()) : ""; }
 // generateFor 가 학생마다 '이 글에 실제로 답한 모델'을 모아 둠(USED) — 함께 만드는 다른 학생 때문에 모델이 바뀌어도 학생마다 맞게 적히도록
 const USED = new WeakMap();
-function byLabel(m0, stu){ const u = stu && USED.get(stu), names = u && u.size ? [...u] : [m0 || usedModel()]; return names.join(" → ") + " · " + (genCareful() ? "꼼꼼하게" : "빠르게"); }
+// careful0: 생성을 시작할 때의 방식(도는 중에 바꿔도 실제로 쓴 방식을 적음)
+function byLabel(m0, stu, careful0){ const u = stu && USED.get(stu), names = u && u.size ? [...u] : [m0 || usedModel()]; return names.join(" → ") + " · " + ((careful0 ?? genCareful()) ? "꼼꼼하게" : "빠르게"); }
 async function generateOne(s, stu){
   if (running) return;
   modelOverride = "";
   const ctl = new AbortController(); running={ctl}; working.add(stu.id); stu.error="";
   renderPanel(); setStatus((stu.name||"학생")+" 작성 중…");
+  const m0 = usedModel(), careful0 = genCareful();
   try{
-    const m0 = usedModel();
-    stu.result = await generateFor(s, stu, ctl.signal, (a,sec,why)=>setStatus(why+" — "+sec+"초 기다렸다가 다시 시도해요 ("+a+"/3)")); stu.prevResult = null; delete stu.prevParas; stu.by = byLabel(m0, stu);
+    stu.result = await generateFor(s, stu, ctl.signal, (a,sec,why)=>setStatus(why+" — "+sec+"초 기다렸다가 다시 시도해요 ("+a+"/3)")); stu.prevResult = null; delete stu.prevParas; stu.by = byLabel(m0, stu, careful0);
     setStatus(ctl.signal.aborted ? "중지했어요(만든 글은 남겼어요)." : "완료했어요. 내용과 아래 ‘확인할 것’을 살펴보고 고쳐 쓰세요.", ctl.signal.aborted ? "" : "good");
   }catch(e){
-    keepPartial(stu, e);
+    if (keepPartial(stu, e)) stu.by = byLabel(m0, stu, careful0);   // 멈춰 초안을 남길 때도 그 초안을 쓴 모델로(예전 표시가 남지 않게)
     if (e.kind!=="stop") stu.error = (e.partial ? "고쳐 쓰기 도중 멈춰 첫 초안을 남겼어요 — " : "")+e.message;
     setStatus(e.kind==="stop"?"중지했어요.":e.message, e.kind==="stop"?"":"bad");
   }finally{
@@ -2141,7 +2251,7 @@ async function generateOne(s, stu){
 function keepPartial(stu, e){
   if (!e || !e.partial) return false;
   if (e.kind==="stop" && String(stu.result||"").trim()) return false;
-  stu.result = e.partial; stu.prevResult = null; delete stu.prevParas; stu.spell = null; stu.spellOrig = null; return true;
+  stu.result = e.partial; stu.prevResult = null; delete stu.prevParas; stu.spell = null; stu.spellOrig = null; stu.aiNote = e.notes && e.notes.length ? e.notes : null; return true;
 }
 async function generateAll(s, onlyChecked){
   if (running) return;
@@ -2154,6 +2264,7 @@ async function generateAll(s, onlyChecked){
   // 학생 둘씩 함께 만들기(처리 속도) — 무료 Gemini 는 paceKey 가 요청 '시작' 간격을 맞춤. 중지·한도·치명 오류가 나면 새 학생은 시작하지 않음
   const POOL = genCareful() ? 2 : (mode==="key" && (curProv()!=="gemini" || paidGemini()) ? 6 : 3);   // 유료 키(결제 연결 Gemini·Claude·OpenAI)는 6명씩
   let next = 0, halt = false;
+  const careful0 = genCareful(), savedNow = new Set();   // 시작할 때의 방식 · 이번에 실제로 결과를 저장한 학생
   const label = () => { const names = queue.filter(x=>working.has(x.id)).map(x=>x.name||x.sid||"학생"); return (names.length ? names.join(", ")+" 작성 중… · " : "")+"끝난 학생 "+done+" / "+queue.length; };   // 도는 동안엔 '완료' 글자를 쓰지 않음(끝난 줄로 읽힘)
   const one = async stu => {
     working.add(stu.id); stu.error="";
@@ -2163,11 +2274,11 @@ async function generateAll(s, onlyChecked){
     const m0 = usedModel();
     try{
       stu.result = await generateFor(s, stu, ctl.signal, (a,sec,why)=>setStatus(label()+" · "+why+": "+sec+"초 기다렸다가 다시 시도해요 ("+a+"/3)"));
-      ok++; stu.prevResult = null; delete stu.prevParas; stu.by = byLabel(m0, stu);
+      ok++; stu.prevResult = null; delete stu.prevParas; stu.by = byLabel(m0, stu, careful0); savedNow.add(stu);
       if (onlyChecked) stu.checked = false;
     }catch(e){
       const kept = keepPartial(stu, e);
-      if (kept) stu.by = byLabel(m0, stu);
+      if (kept){ stu.by = byLabel(m0, stu, careful0); savedNow.add(stu); }
       if (e.kind==="stop"){ stopMsg="중지했어요."; halt=true; working.delete(stu.id); return; }
       stu.error = (kept ? "고쳐 쓰기 도중 멈춰 첫 초안을 남겼어요 — " : "")+e.message; if (kept) ok++; else failed++;
       if (e.kind==="limit"||e.kind==="fatal"){ stopMsg=e.message; halt=true; }
@@ -2193,10 +2304,10 @@ async function generateAll(s, onlyChecked){
   const simN = s.students.filter(x=>x.result.trim() && auditFor(s, x).some(i=>i.kind==="similar")).length;
   if (simN) msg += " 다른 학생 글과 비슷한 문장이 있는 학생 "+simN+"명은 카드의 ‘다른 학생과 비슷한 문장’ 칩을 눌러 바꿔 쓸 수 있어요.";
   // 한도 때문에 고른 모델이 아닌 다른 모델로 만든 학생(이번에 만든 학생만)
-  const swapN = mode==="key" ? queue.filter(x=>x.by && String(x.result||"").trim() && !x.by.startsWith(curModel()+" · ")).length : 0;
+  const swapN = mode==="key" ? queue.filter(x=>savedNow.has(x) && x.by && String(x.result||"").trim() && !x.by.startsWith(curModel()+" · ")).length : 0;
   if (swapN) msg += " 사용량 한도 때문에 "+swapN+"명은 다른 모델로 만들었어요(카드의 ‘AI:’ 표시). 글의 질이 다를 수 있으니 그 학생은 한 번 더 살펴보세요.";
   const aiN = s.students.filter(x=>x.result.trim() && aiNotesOf(x).length).length;
-  if (aiN) msg += " AI 내용 점검에서 직접 확인할 문장이 남은 학생 "+aiN+"명은 카드의 노란 안내를 보세요.";
+  if (aiN) msg += " 카드에 노란 ‘직접 확인할 문장’ 안내가 남은 학생 "+aiN+"명은 그 문장을 살펴보세요.";
   setStatus(msg, failed||stopMsg ? "bad":"good");
 }
 

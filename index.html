@@ -341,7 +341,7 @@ kbd{font-family:inherit;font-size:.8em;border:1px solid var(--line);border-botto
       <label class="hint" id="paidKeyRow" style="display:flex;gap:6px;align-items:center" title="Google AI Studio에서 결제를 연결한 키면 분당 한도가 매우 커서 기다리지 않고 6명씩 함께 만들어요. 무료 키로 켜면 한도에 자주 걸려 오히려 느려져요."><input type="checkbox" id="paidKey"> 결제 연결한 Gemini 키예요 (6명씩 빠르게)</label>
       <span class="status" id="keyStatus"></span>
     </div>
-    <p id="freeDayNote" style="margin:8px 0 0;padding:8px 12px;border-left:4px solid var(--hl);background:#fff8d6;color:#2a2300;border-radius:6px;font-size:.95rem"><b style="display:inline">무료 Gemini 키는 하루 한도가 있어요</b>(학생 약 150~200명). 반·과목별로 며칠에 나눠 만드세요.</p>
+    <p id="freeDayNote" style="margin:8px 0 0;padding:8px 12px;border-left:4px solid var(--hl);background:#fff8d6;color:#2a2300;border-radius:6px;font-size:.95rem"><b style="display:inline">무료 Gemini 키는 하루 한도가 있어요</b>(flash-lite 기준 학생 약 150~200명). 반·과목별로 며칠에 나눠 만드세요.</p>
     <details style="margin-top:8px" id="keyGuideBox">
       <summary style="cursor:pointer;font-weight:700">API 키 받는 방법 · 다른 AI 쓰기</summary>
       <div class="guide" id="keyGuide">
@@ -376,7 +376,7 @@ kbd{font-family:inherit;font-size:.8em;border:1px solid var(--line);border-botto
 
 <script>
 "use strict";
-const APP_VERSION = "2026.12.01";
+const APP_VERSION = "2026.12.02";
 // ---------- 기본값 ----------
 const CATS = [
   {key:"세특", label:"교과세특", max:1500},
@@ -668,12 +668,13 @@ const META_RE = /소감문(?:에는|에서는|에서|에\s*(?:따르면|나타�
 const META_ACT_RE = /(?:독서|감상|체험|활동|실험|탐구|진로)\s*소감문\S*/;
 const metaPart = s => String(s).replace(new RegExp(META_ACT_RE.source, "g"), "");
 // 교사 말: 안내·지도 꼴(학생이 급우를 도운 장면일 수 있어 급우·모둠원 문장은 뺌)과 바람·필요 꼴(늘 잡음)로 나눔
-const TEACHER_GUIDE_RE = /(?:도록|것을|기를|라고)\s*(?:안내|지도|권유|권장|조언|격려|당부)(?:함|하였음|했음)/;
-const TEACHER_WISH_RE = /(?:할|볼|될)\s*필요가\s*있음(?=[.,!?]|\s*$)|(?:기를|길)\s*바람(?=[.,!?]|\s*$)|좋겠음|권함(?=[.,!?]|\s*$)/;
+// 2026-12-02 재검수(페이블): '권함'은 안내·지도 꼴로 옮김(급우에게 권한 장면은 학생이 한 일), '교사는 … 권유하였음' 꼴과 '것으로 기대됨'을 더함, '좋겠음'은 문장 끝일 때만('좋겠음을 … 표현함'은 학생 말)
+const TEACHER_GUIDE_RE = /(?:도록|것을|기를|라고)\s*(?:안내|지도|권유|권장|조언|격려|당부)(?:함|하였음|했음)|교사[는가]\s*[^.\n]{0,30}?(?:안내|지도|권유|권장|조언|격려|당부)(?:함|하였음|했음)|권함(?=[.,!?]|\s*$)/;
+const TEACHER_WISH_RE = /(?:할|볼|될)\s*필요가\s*있음(?=[.,!?]|\s*$)|(?:기를|길)\s*바람(?=[.,!?]|\s*$)|좋겠음(?=[.,!?]|\s*$)|것으로\s*기대됨/;
 const TEACHER_RE = new RegExp(TEACHER_GUIDE_RE.source+"|"+TEACHER_WISH_RE.source);
-const PEER_RE = /급우|모둠원|친구|후배|선배|동료|팀원|조원|짝꿍|동생/;
-const PLAN_RE = /이어\s*가려는|나아가려는|넓혀\s*가려는|넓혀\s*갈(?!수록)|확장하려는|후속\s*탐구(?!\s*(?:활동\s*)?에서)|탐구를\s*이어\s*가|할\s*계획|하려는\s*계획|계획을\s*밝|포부|하고자\s*하는\s*의지/;
-const FUTURE_RE = /싶(?!어서)|계획|앞으로|다음에|다음엔|다음\s*번|나중에|할\s*것이다|할\s*거|하려고|하려\s*한다|해\s*볼|해볼|해\s*봐야|해\s*보겠|하겠다|할\s*예정|할\s*생각|다짐|목표는|목표로|도전해|도전하|더\s*알아|더\s*공부|더\s*찾아|궁금한\s*점|궁금해졌|더\s*궁금|후속/;
+const PEER_RE = /급우|모둠원|친구|후배|선배|동료|팀원|조원|짝꿍|동생|방문객|신입생|참가자|청중|관람객/;
+const PLAN_RE = /이어\s*가려는|나아가려는|넓혀\s*가려는|넓혀\s*갈(?!수록)|확장하려는|후속\s*탐구(?!\s*(?:활동\s*)?에서)|탐구를\s*이어\s*가|할\s*계획(?!을\s*세워|에\s*따라|대로)|하려는\s*계획|계획을\s*밝|포부|하고자\s*하는\s*의지/;
+const FUTURE_RE = /싶(?!어서)|계획|앞으로(?!\s*나[가와])|(?:^|[^그\s])\s*다음에|다음엔|다음\s*번|나중에|할\s*것이다|할\s*거|하려고\s*(?:한다|합니다|해요|함)|하려\s*한다|해\s*볼|해볼|해\s*봐야|해\s*보겠|하겠다|할\s*예정|할\s*생각|다짐|목표는|목표로|도전해|도전하|더\s*알아|더\s*공부|더\s*찾아|궁금한\s*점|궁금해졌|더\s*궁금|후속/;
 // 교사가 한 일로 볼 문장: 급우·모둠원을 도운 장면(… 급우가 참여하도록 격려함)은 학생이 한 일이라 뺀
 const teacherSents = sents => sents.filter(s=>TEACHER_WISH_RE.test(s) || (TEACHER_GUIDE_RE.test(s) && (!PEER_RE.test(s) || /교사/.test(s))));
 const metaSents = sents => sents.map(metaPart).filter(s=>META_RE.test(s));
@@ -688,12 +689,12 @@ const ACT_GROUPS = [
   ["설명", /설명함|설명하[였며여고]/, /설명|알려|가르쳐|말해|말했|답했|답해|이야기|발표|소개/],
   ["조사", /조사함|조사하[였며여고]|찾아\s*읽/, /조사|찾아|찾았|검색|알아보|알아봤|읽|인터넷|자료|영상|책/],
   ["제작", /제작(?:함|하[였며여고]|한|해)/, /제작|만들|조립|그렸|그려|꾸몄|꾸며|코딩|짰|짜서/],
-  ["증명", /증명함|증명하[였며여고]/, /증명|보였|보이|식|계산|풀/],
+  ["증명", /증명함|증명하[였며여고]/, /증명|보였|보이|수식|공식|방정식|등식|관계식|(?:^|\s)식(?:을|으로|에)|계산|풀/],
   ["측정", /측정(?:함|하[였며여고]|한|해)/, /측정|쟀|재고|재어|재서|잰|재는|기록|읽|온도계|저울|센서|자로|관찰/],
-  ["계산", /계산(?:함|하[였며여고]|한|해)/, /계산|구했|구하|대입|식|공식|풀/],
+  ["계산", /계산(?:함|하[였며여고]|한|해)/, /계산|구했|구하|대입|수식|공식|방정식|등식|관계식|(?:^|\s)식(?:을|으로|에)|풀/],
   ["의문·동기", /의문을\s*(?:품|가지|가져|바탕)|의문에서\s*출발|질문을\s*(?:바탕|세우|세워|품)|질문으로\s*삼|궁금증(?:을|에서)/, /궁금|왜|의문|질문|호기심|알고\s*싶|관심|계기|이유/],
   ["맡은 역할", /역할을\s*(?:맡|담당)|역할이\s*확인/, /맡|역할|담당|모둠|조별|팀|조장|부장|회장|반장|총무|기장|주장|리더/],
-  ["조율·주도", /조율|중재|이끌(?!어\s*(?:내|냄|낸))|주도하여|주도함|리더십/, /조율|중재|이끌|주도|리더|모둠장|조장|팀장|회장|반장|부장|의견|나눠|나누|분담|맡/],
+  ["조율·주도", /조율|중재|이끌(?!어\s*(?:내|냄|낸))|주도하여|주도함|리더십/, /조율|중재|이끌|주도|리더|모둠장|조장|팀장|회장|반장|부장|의견|역할을\s*나[눠누]|일을\s*나[눠누]|분담/],
 ];
 const actsMissing = (text, essay) => String(essay||"").trim().length < 10 ? [] : ACT_GROUPS.filter(([,dr,er])=>dr.test(text) && !er.test(essay));
 // 맞은 곳을 앞뒤 띄어쓰기까지 넓혀 낱말로(띄어 쓴 '보충 학습'·'노력이 필요'도 잡게 — 낱말 하나씩 보면 \s 가 든 표현을 못 잡음)
@@ -1499,12 +1500,14 @@ async function contentPass(ctx, text, signal, onRetry){
   // 소감문이 아주 짧으면(목표의 30% 미만) 고쳐 쓰게 하지 않고 알리기만 함 — 근거가 두어 문장뿐이라 고치면 같은 사실만 되풀이한 글이 됨(2026-12-01 실측). 선생님이 소감문을 보태거나 직접 고침
   if (ctx.thin) return {text, notes: notesOf(text)};
   let cur = text;
+  const nCut0 = ctx.cutNotes ? ctx.cutNotes.length : 0;   // 버린 후보에서 생긴 '잘림' 알림은 지움(2026-12-02 재검수)
   try{
     const cand = applySentenceFix(text, T, parseJsonLoose(await callAI(ctx.system, sentenceFixAsk(ctx, flat, T), signal, onRetry, {json:true, maxTokens:4000, used:ctx.used})), undefined, ctx);
     let next = cand.changed ? normalizeParagraphs(cand.text, ctx.paras) : text;
     if (cand.changed && neisBytes(next) > ctx.cap) next = await shrinkToFit(ctx, next, signal, onRetry);   // 고치다 넘치면 문장 하나를 빼거나 긴 문장만 줄여 맞춤
     if (cand.changed && contentBetter(text, next, ctx)) cur = next;
-  }catch(e){ if (["stop","fatal","limit"].includes(e.kind)){ e.partial = text; throw e; } }
+    else if (ctx.cutNotes) ctx.cutNotes.length = nCut0;
+  }catch(e){ if (ctx.cutNotes) ctx.cutNotes.length = nCut0; if (["stop","fatal","limit"].includes(e.kind)){ e.partial = text; throw e; } }
   // AI 가 고쳐 쓴 문장은 다시 따져 보지 않았으므로(표현만 바뀌고 근거는 그대로일 수 있음 — 2026-12-01 재검수) '한 번 더 확인'으로 남김
   const sq = x => x.replace(/\s/g,""), had = new Set(flat.map(sq));
   const rewritten = cur===text ? [] : splitParas(cur).flat().filter(s=>!had.has(sq(s))).map(s=>({s, code:"R", note:""}));
@@ -1622,11 +1625,17 @@ async function generateFor(subj, stu, signal, onRetry){
   USED.set(stu, ctx.used);
   const trimmed = t => neisBytes(t)>ctx.cap ? trimKeepEnd(t, ctx) : t;
   const sqb = x => String(x).replace(/\s/g,""), cutIn = t => { const body = sqb(t), seen = new Set(); return ctx.cutNotes.filter(n=>{ const k = sqb(n.s); if (seen.has(k) || !body.includes(k)) return false; seen.add(k); return true; }); };   // 같은 문장 알림은 한 번만   // 넘치면 끝 문장은 두고 가운데 문장을 뺀
+  // 2026-12-02 재검수(페이블): 제목·기호만 온 답(다듬으면 빈 글)이나 한두 문장만 온 답이 온전한 초안을 대신하지 않게 — 분량 감점이 9점에서 멈춰
+  // 꼭 고칠 것이 하나 있는 초안(10점)보다 빈 글(9점)이 낫다고 판정되던 것. 후보는 비어 있지 않고, 하한의 절반도 안 되면서 지금 글보다 짧지 않아야 함
+  const usable = (cand, cur) => !!String(cand||"").trim() && !(neisBytes(cand) < ctx.minB*0.5 && neisBytes(cand) < neisBytes(cur));
+  const EMPTY_MSG = "AI가 생기부 문장 없이 제목·기호만 보냈어요. 다시 눌러 주세요.";
   let best = await ask(firstAsk(ctx)), retried = false;
+  if (!best.trim()) throw new AIError("other", EMPTY_MSG);
   // 생기부 본문 대신 쓰기 보류·자료 요청 같은 설명을 돌려주면 한 번 더 분명히 요청하고, 그래도면 결과 칸에 넣지 않고 까닭을 알림
   if (refusalOf(best)){
     retried = true;
     best = await ask(firstAsk(ctx) + "\n\n" + REFUSE_AGAIN);
+    if (!best.trim()) throw new AIError("other", EMPTY_MSG);
     if (refusalOf(best)) throw new AIError("refuse", "AI가 생기부 문장 대신 설명을 돌려줘서 넣지 않았어요(소감문이 너무 짧아요). 소감문에 한 활동·과정·느낀 점을 몇 줄 더 적고 다시 생성하세요. — AI의 말: "+best.replace(/\s+/g," ").slice(0,90)+"…");
   }
   let bestSt = assess(best, ctx), bestScore = scoreOf(bestSt, ctx), misses = 0;
@@ -1641,7 +1650,7 @@ async function generateFor(subj, stu, signal, onRetry){
       break;
     }
     const st = assess(cand, ctx), sc = scoreOf(st, ctx);
-    if (sc < bestScore){ best=cand; bestSt=st; bestScore=sc; misses=0; }
+    if (usable(cand, best) && sc < bestScore){ best=cand; bestSt=st; bestScore=sc; misses=0; }
     else if (++misses >= (bestSt.issues.some(i=>i.level==="must" && !i.len) ? 2 : 1)) break;   // 문체만 남았으면 아래 '문장만 고치기'가 더 싸고 정확함
   }
   // 빠르게: 넘친 글을 먼저 맞춤 — 가운데 문장 하나를 빼서 목표 폭에 들면 AI 없이, 조금만 넘쳐서 빼면 모자라게 되면 긴 문장만 줄여 쓰게(AI 1번). 그래도 모자라면 아래에서 문장 더하기
@@ -1667,7 +1676,7 @@ async function generateFor(subj, stu, signal, onRetry){
       break;
     }
     const st = assess(cand, ctx), sc = scoreOf(st, ctx);
-    if (sc < bestScore){ best=cand; bestSt=st; bestScore=sc; }
+    if (usable(cand, best) && sc < bestScore){ best=cand; bestSt=st; bestScore=sc; }
   }
   // 3) 그래도 남은 '확인할 것'(문체·금지어 등)은 그 문장만 콕 집어 고치기(최대 2번, 나아질 때만).
   //    '부정적일 수 있는 말'은 탐구 대상을 가리키는 오탐이 많아 자동으로는 고치지 않음(칩을 누르면 고침)
@@ -2147,11 +2156,21 @@ function issueKey(label){ return String(label||"").replace(/'[^']*'|‘[^’]*�
 let fixingKey = "";
 // 칩 하나 = 그 한 가지만 고치기. 문장으로 집을 수 있는 것은 그 문장만(fixSentences), 분량은 분량만(lengthAsk),
 // 나머지(번호·기호 등)는 글 전체를 한 가지만 고쳐 쓰게 함. 나아질 때만 바꾸고 되돌리기를 남김
+// 2026-12-02 재검수(페이블): 칩 고치기 요청도 다른 요청문처럼 이름·학번·연락처·메일을 가려 보냄(예전엔 결과 칸에 이름이 있으면 그대로 나갔음)
 function fixOneAsk(ctx, draft, issue, again){
-  return "[고쳐 쓰기 요청 - 한 가지만]\n아래 [초안]에서 [고칠 점] 한 가지만 고쳐 완성본 전체를 다시 쓰세요. 고칠 점과 관계없는 문장은 글자 하나 바꾸지 말고 그대로 두세요. 분량은 지금과 비슷하게 유지하세요."
+  return maskDraft("[고쳐 쓰기 요청 - 한 가지만]\n아래 [초안]에서 [고칠 점] 한 가지만 고쳐 완성본 전체를 다시 쓰세요. 고칠 점과 관계없는 문장은 글자 하나 바꾸지 말고 그대로 두세요. 분량은 지금과 비슷하게 유지하세요."
     + (again ? " 앞서 고친 글에서도 같은 문제가 남았으니 이번에는 반드시 해결하세요." : "")
     + "\n\n[고칠 점]\n" + issue.fix
-    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + draft + "\n\"\"\"\n\n" + checklist(ctx, draft);
+    + "\n\n[학생 소감문]\n\"\"\"\n" + ctx.essay + "\n\"\"\"\n\n[초안]\n\"\"\"\n" + maskDraft(draft, ctx) + "\n\"\"\"\n\n" + checklist(ctx, draft), ctx);
+}
+// 가려 보낸 글이 돌아오면 원래 글에 있던 이름·학번을 되돌림('이름 들어감' 칩은 이름을 빼는 것이 목적이라 안 되돌림). 연락처·메일 자리표시가 새로 남은 답은 버림(빈 글)
+function unmaskWhole(cand, orig, ctx, kind){
+  const nm = String(ctx.name||"").trim(), sid = String(ctx.sid||"").trim();
+  let t = String(cand||"");
+  if (kind!=="name" && nm.length>=2 && orig.includes(nm)) t = t.split("○○").join(nm);
+  if (sid.length>=5 && orig.includes(sid)) t = t.split("(학번)").join(sid);
+  const ph = /\(연락처\)|\(메일\)/;
+  return ph.test(t) && !ph.test(orig) ? "" : t;
 }
 // 글 전체를 다시 쓴 결과를 받아들일지(분량·기호 칩): 그 종류가 줄고, 다른 꼭 고칠 것이 새로 안 생기고, 다른 문제가 크게 늘지 않을 때
 function wholeBetter(before, after, ctx, kind){
@@ -2168,9 +2187,9 @@ async function fixWhole(ctx, draft, issue, signal, onRetry){
   let cur = draft;
   for (let round=0; round<2; round++){
     const ask = issue.kind==="len" ? lengthAsk(ctx, cur) : fixOneAsk(ctx, cur, issue, round>0);
-    let cand = normalizeParagraphs(cleanup(await callAI(ctx.system, ask, signal, onRetry)), ctx.paras);
+    let cand = unmaskWhole(normalizeParagraphs(cleanup(await callAI(ctx.system, ask, signal, onRetry)), ctx.paras), cur, ctx, issue.kind);
     if (neisBytes(cand)>ctx.max && issue.kind!=="len") cand = normalizeParagraphs(trimToMaxBytes(cand, ctx.max-2), ctx.paras);   // 칩에서는 나이스 상한에서만 자름(목표 103%에서 잘라 문장을 지우지 않게)
-    if (wholeBetter(cur, cand, ctx, issue.kind)) cur = cand;
+    if (cand.trim() && wholeBetter(cur, cand, ctx, issue.kind)) cur = cand;   // 빈 답은 받지 않음
     if (!assess(cur, ctx).issues.some(i=>i.kind===issue.kind)) break;
   }
   return {text: cur, left: assess(cur, ctx).issues.filter(i=>i.kind===issue.kind).length};
@@ -3942,7 +3961,8 @@ function applyProv(){
   let saved=""; try{ saved=localStorage.getItem(keyStore(p))||""; }catch(e){}
   $("#apiKey").value=saved; $("#rememberKey").checked=!!saved;
   $("#paidKeyRow").style.display = p==="gemini" ? "flex" : "none";
-  $("#freeDayNote").style.display = p==="gemini" && !paidGemini() ? "" : "none";   // 무료 Gemini 키일 때만: 하루 한도 → 며칠에 나눠서(2026-11-09 사용자) $("#paidKey").checked = paidGemini();
+  $("#freeDayNote").style.display = p==="gemini" && !paidGemini() ? "" : "none";   // 무료 Gemini 키일 때만: 하루 한도 → 며칠에 나눠서(2026-11-09 사용자)
+  $("#paidKey").checked = paidGemini();   // 2026-12-02 재검수: 이 문장이 위 줄 주석에 붙어 있어, 새로 고치면 상자는 꺼져 보이는데 결제 키 설정은 켜진 채였음
   const m=curModel(), list=[...new Set([m, ...P.models])];
   sel.replaceChildren(...list.map(n=>el("option",{value:n,selected:n===m},n)));
   document.querySelectorAll("#keyGuide .g").forEach(g=>g.classList.toggle("on", g.dataset.prov===p));
@@ -3951,7 +3971,7 @@ function applyProv(){
     $("#modeText").textContent=P.label+" API 키로 생성";
     $("#privacyMode").innerHTML = p==="gemini" ? (paidGemini() ? "결제 연결 키는 보낸 내용을 학습에 쓰지 않아요." : "<b style='display:inline'>무료 Gemini 키</b>로 보낸 내용은 구글이 볼 수 있어요. 학생 자료에는 결제 연결 키나 유료 키를 권해요.") : P.label+" API는 보낸 내용을 학습에 쓰지 않는다고 밝히고 있어요.";
     $("#limitText").innerHTML = p==="gemini"
-      ? (paidGemini() ? "<b style='display:inline'>결제 연결 키</b>: 기다림 없이 6명씩 만들어요(학생 1명 약 10~20원)." : "<b style='display:inline'>무료 키는 하루 한도가 있어요(학생 약 150~200명). 반·과목별로 며칠에 나눠 만드세요.</b> 한도는 오후 4시(겨울 5시)쯤 다시 차요.") + " 멈추면 다시 눌러 남은 학생만 이어서 만들어요."
+      ? (paidGemini() ? "<b style='display:inline'>결제 연결 키</b>: 기다림 없이 6명씩 만들어요(학생 1명 약 10~20원)." : "<b style='display:inline'>무료 키는 하루 한도가 있어요(flash-lite 기준 학생 약 150~200명, 3.8-flash 는 하루 20번뿐). 반·과목별로 며칠에 나눠 만드세요.</b> 한도는 오후 4시(겨울 5시)쯤 다시 차요.") + " 멈추면 다시 눌러 남은 학생만 이어서 만들어요."
       : P.label+" 키는 쓴 만큼 요금이 나가요(학생 1명 수십~수백 원). 월 한도를 걸어 두세요. 멈추면 다시 눌러 남은 학생만 이어서 만들어요.";
   }
 }

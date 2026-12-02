@@ -320,6 +320,7 @@ kbd{font-family:inherit;font-size:.8em;border:1px solid var(--line);border-botto
       <h2>AI 연결 (API 키)</h2>
       <a class="keylink" id="keyLink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio에서 무료 키 받기 ↗</a>
     </div>
+    <p id="loadHint" style="margin:0 0 10px;padding:7px 12px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:.95rem">어느 AI 회사든 API 키를 넣은 다음에는 꼭 <b style="display:inline">모델 목록 불러오기</b>를 누르세요. ‘키 확인 완료’가 뜨면 준비 끝이고, 바로 옆 <b style="display:inline">모델</b> 칸에서 고릅니다.</p>
     <div class="keyrow">
       <label class="f">AI 회사
         <select id="provSel">
@@ -336,7 +337,6 @@ kbd{font-family:inherit;font-size:.8em;border:1px solid var(--line);border-botto
         <select id="modelSel"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option></select>
       </label>
     </div>
-    <p id="loadHint" style="margin:8px 0 0;padding:7px 12px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:.95rem">API 키를 넣은 다음에는 꼭 <b style="display:inline">모델 목록 불러오기</b>를 누르세요. ‘키 확인 완료’가 뜨면 바로 옆 <b style="display:inline">모델</b> 칸에서 고릅니다.</p>
     <div class="row" style="margin-top:8px">
       <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rememberKey"> 이 컴퓨터에 키 기억하기 (공용 PC에서는 끄세요)</label>
       <label class="hint" id="paidKeyRow" style="display:flex;gap:6px;align-items:center" title="Google AI Studio에서 결제를 연결한 키면 분당 한도가 매우 커서 기다리지 않고 6명씩 함께 만들어요. 무료 키로 켜면 한도에 자주 걸려 오히려 느려져요."><input type="checkbox" id="paidKey"> 결제 연결한 Gemini 키예요 (6명씩 빠르게)</label>
@@ -347,7 +347,7 @@ kbd{font-family:inherit;font-size:.8em;border:1px solid var(--line);border-botto
       <summary style="cursor:pointer;font-weight:700">API 키 받는 방법 · 다른 AI 쓰기</summary>
       <div class="guide" id="keyGuide">
         <div class="g" data-prov="gemini"><b>Gemini <span class="tag">무료</span></b>
-          <ol><li>위 <b style="display:inline">AI 회사</b>에서 Gemini 선택</li><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 구글 계정 로그인</li><li><b style="display:inline">API 키 만들기</b> → 복사</li><li>API 키 칸에 붙여넣기</li><li><b style="display:inline">모델 목록 불러오기</b>를 눌러 ‘키 확인 완료’가 뜨면 준비 끝</li></ol>
+          <ol><li>위 <b style="display:inline">AI 회사</b>에서 Gemini 선택</li><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 구글 계정 로그인</li><li><b style="display:inline">API 키 만들기</b> → 복사</li><li>API 키 칸에 붙여넣기</li></ol>
           <span class="hint">무료(하루 한도 있음). 무료 키로 보낸 내용은 구글이 볼 수 있어요.</span></div>
         <div class="g" data-prov="claude"><b>Claude <span class="tag paid">유료</span></b>
           <ol><li>AI 회사에서 Claude 선택</li><li><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude 개발자 콘솔</a> 가입</li><li>결제수단 등록·크레딧 충전</li><li><b style="display:inline">Create Key</b>로 키 발급 → 붙여넣기</li></ol>
